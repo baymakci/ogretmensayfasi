@@ -1,5 +1,12 @@
 import { useMemo, useState } from 'react';
-import { LogOut } from 'lucide-react';
+import {
+  FolderOpen,
+  Gamepad2,
+  LayoutDashboard,
+  LogOut,
+  StickyNote,
+  Users,
+} from 'lucide-react';
 import { LoginScreen } from './components/LoginScreen';
 import { StudentTrackingPanel } from './components/StudentTrackingPanel';
 import { GamesPanel } from './components/GamesPanel';
@@ -32,6 +39,14 @@ import {
   saveStoredAuth,
   saveStudents,
 } from './utils/storage';
+
+const NAV_ITEMS = [
+  { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
+  { id: 'students', label: 'Öğrenci Takip', icon: Users },
+  { id: 'games', label: 'Oyunlarım', icon: Gamepad2 },
+  { id: 'archive', label: 'Arşivim', icon: FolderOpen },
+  { id: 'notes', label: 'Notlar', icon: StickyNote },
+] as const;
 
 export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() =>
@@ -261,15 +276,7 @@ export default function App() {
             aria-label="Ana gezinme"
             className="hidden md:flex items-center gap-6 text-sm font-medium"
           >
-            {(
-              [
-                { id: 'overview', label: 'Genel Bakış' },
-                { id: 'students', label: 'Öğrenci Takip' },
-                { id: 'games', label: 'Oyunlarım' },
-                { id: 'archive', label: 'Arşivim' },
-                { id: 'notes', label: 'Notlar' },
-              ] as const
-            ).map((item) => {
+            {NAV_ITEMS.map((item) => {
               const isActive = activeTab === item.id;
               return (
                 <button
@@ -304,15 +311,7 @@ export default function App() {
       {/* Mobile View Switcher */}
       <div className="md:hidden bg-white border-b border-slate-200 px-4 py-2 overflow-x-auto">
         <div className="flex items-center gap-2">
-          {(
-            [
-              { id: 'overview', label: 'Genel Bakış' },
-              { id: 'students', label: 'Öğrenci Takip' },
-              { id: 'games', label: 'Oyunlarım' },
-              { id: 'archive', label: 'Arşivim' },
-              { id: 'notes', label: 'Notlar' },
-            ] as const
-          ).map((item) => {
+          {NAV_ITEMS.map((item) => {
             const isActive = activeTab === item.id;
             return (
               <button
@@ -345,136 +344,163 @@ export default function App() {
           </div>
         </div>
 
-        {activeTab === 'overview' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left Side: Student Tracking & My Games Tabs */}
-            <div className="lg:col-span-4 space-y-3">
-              <div
-                role="tablist"
-                aria-label="Sol panel sekmeleri"
-                className="grid grid-cols-2 gap-1 p-1 bg-slate-200/70 rounded-xl"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={leftTab === 'students'}
-                  onClick={() => setLeftTab('students')}
-                  className={`py-2 px-3 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                    leftTab === 'students'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Side: Vertical Menu + Contextual Left Panel */}
+          <div className="lg:col-span-4 space-y-4">
+            <nav
+              aria-label="Sol dikey menü"
+              className="hidden md:flex flex-col gap-1 bg-white border border-slate-200 rounded-xl p-2"
+            >
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveTab(item.id)}
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-medium rounded-lg transition-colors text-left whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                      isActive
+                        ? 'bg-blue-50 text-blue-800 font-semibold'
+                        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
+                  >
+                    <Icon
+                      aria-hidden="true"
+                      className={`w-4 h-4 shrink-0 ${
+                        isActive ? 'text-blue-700' : 'text-slate-400'
+                      }`}
+                    />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            {activeTab === 'overview' && (
+              <div className="space-y-3">
+                <div
+                  role="tablist"
+                  aria-label="Sol panel sekmeleri"
+                  className="grid grid-cols-2 gap-1 p-1 bg-slate-200/70 rounded-xl"
                 >
-                  Öğrenci Takip
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={leftTab === 'games'}
-                  onClick={() => setLeftTab('games')}
-                  className={`py-2 px-3 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                    leftTab === 'games'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Oyunlarım
-                </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={leftTab === 'students'}
+                    onClick={() => setLeftTab('students')}
+                    className={`py-2 px-3 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                      leftTab === 'students'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Öğrenci Takip
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={leftTab === 'games'}
+                    onClick={() => setLeftTab('games')}
+                    className={`py-2 px-3 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                      leftTab === 'games'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Oyunlarım
+                  </button>
+                </div>
+
+                {leftTab === 'students' ? (
+                  <StudentTrackingPanel
+                    students={students}
+                    externalUrl={linksConfig.studentTrackingUrl}
+                    onUpdateExternalUrl={handleUpdateStudentTrackingUrl}
+                    onUpdateCell={handleUpdateStudentCell}
+                    onAddStudent={handleAddStudent}
+                    onDeleteStudent={handleDeleteStudent}
+                  />
+                ) : (
+                  <GamesPanel
+                    games={games}
+                    onAddGame={handleAddGame}
+                    onDeleteGame={handleDeleteGame}
+                  />
+                )}
               </div>
+            )}
 
-              {leftTab === 'students' ? (
-                <StudentTrackingPanel
-                  students={students}
-                  externalUrl={linksConfig.studentTrackingUrl}
-                  onUpdateExternalUrl={handleUpdateStudentTrackingUrl}
-                  onUpdateCell={handleUpdateStudentCell}
-                  onAddStudent={handleAddStudent}
-                  onDeleteStudent={handleDeleteStudent}
-                />
-              ) : (
-                <GamesPanel
-                  games={games}
-                  onAddGame={handleAddGame}
-                  onDeleteGame={handleDeleteGame}
-                />
-              )}
-            </div>
-
-            {/* Right Side: Clock & Calendar + Archive + Notes */}
-            <div className="lg:col-span-8 space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-                <ClockCalendarPanel
-                  selectedDateKey={selectedDateKey}
-                  onSelectDateKey={setSelectedDateKey}
-                  noteCountByDate={noteCountByDate}
-                />
-                <ArchivePanel
-                  archiveUrl={linksConfig.archiveUrl}
-                  onUpdateArchiveUrl={handleUpdateArchiveUrl}
-                  entries={archiveEntries}
-                  onAddEntry={handleAddArchiveEntry}
-                  onDeleteEntry={handleDeleteArchiveEntry}
-                />
-              </div>
-
-              <NotesPanel
-                notes={notes}
-                selectedDateKey={selectedDateKey}
-                onClearDateFilter={() => setSelectedDateKey(null)}
-                onAddNote={handleAddNote}
-                onUpdateNote={handleUpdateNote}
-                onTogglePin={handleTogglePin}
-                onDeleteNote={handleDeleteNote}
-              />
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'students' && (
-          <div className="max-w-3xl">
-            <StudentTrackingPanel
-              students={students}
-              externalUrl={linksConfig.studentTrackingUrl}
-              onUpdateExternalUrl={handleUpdateStudentTrackingUrl}
-              onUpdateCell={handleUpdateStudentCell}
-              onAddStudent={handleAddStudent}
-              onDeleteStudent={handleDeleteStudent}
-            />
-          </div>
-        )}
-
-        {activeTab === 'games' && (
-          <div className="max-w-3xl">
-            <GamesPanel
-              games={games}
-              onAddGame={handleAddGame}
-              onDeleteGame={handleDeleteGame}
-            />
-          </div>
-        )}
-
-        {activeTab === 'archive' && (
-          <div className="max-w-3xl">
-            <ArchivePanel
-              archiveUrl={linksConfig.archiveUrl}
-              onUpdateArchiveUrl={handleUpdateArchiveUrl}
-              entries={archiveEntries}
-              onAddEntry={handleAddArchiveEntry}
-              onDeleteEntry={handleDeleteArchiveEntry}
-            />
-          </div>
-        )}
-
-        {activeTab === 'notes' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-4">
+            {activeTab === 'notes' && (
               <ClockCalendarPanel
                 selectedDateKey={selectedDateKey}
                 onSelectDateKey={setSelectedDateKey}
                 noteCountByDate={noteCountByDate}
               />
-            </div>
-            <div className="lg:col-span-8">
+            )}
+          </div>
+
+          {/* Right Side Content */}
+          <div className="lg:col-span-8 space-y-6">
+            {activeTab === 'overview' && (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+                  <ClockCalendarPanel
+                    selectedDateKey={selectedDateKey}
+                    onSelectDateKey={setSelectedDateKey}
+                    noteCountByDate={noteCountByDate}
+                  />
+                  <ArchivePanel
+                    archiveUrl={linksConfig.archiveUrl}
+                    onUpdateArchiveUrl={handleUpdateArchiveUrl}
+                    entries={archiveEntries}
+                    onAddEntry={handleAddArchiveEntry}
+                    onDeleteEntry={handleDeleteArchiveEntry}
+                  />
+                </div>
+
+                <NotesPanel
+                  notes={notes}
+                  selectedDateKey={selectedDateKey}
+                  onClearDateFilter={() => setSelectedDateKey(null)}
+                  onAddNote={handleAddNote}
+                  onUpdateNote={handleUpdateNote}
+                  onTogglePin={handleTogglePin}
+                  onDeleteNote={handleDeleteNote}
+                />
+              </>
+            )}
+
+            {activeTab === 'students' && (
+              <StudentTrackingPanel
+                students={students}
+                externalUrl={linksConfig.studentTrackingUrl}
+                onUpdateExternalUrl={handleUpdateStudentTrackingUrl}
+                onUpdateCell={handleUpdateStudentCell}
+                onAddStudent={handleAddStudent}
+                onDeleteStudent={handleDeleteStudent}
+              />
+            )}
+
+            {activeTab === 'games' && (
+              <GamesPanel
+                games={games}
+                onAddGame={handleAddGame}
+                onDeleteGame={handleDeleteGame}
+              />
+            )}
+
+            {activeTab === 'archive' && (
+              <ArchivePanel
+                archiveUrl={linksConfig.archiveUrl}
+                onUpdateArchiveUrl={handleUpdateArchiveUrl}
+                entries={archiveEntries}
+                onAddEntry={handleAddArchiveEntry}
+                onDeleteEntry={handleDeleteArchiveEntry}
+              />
+            )}
+
+            {activeTab === 'notes' && (
               <NotesPanel
                 notes={notes}
                 selectedDateKey={selectedDateKey}
@@ -484,9 +510,9 @@ export default function App() {
                 onTogglePin={handleTogglePin}
                 onDeleteNote={handleDeleteNote}
               />
-            </div>
+            )}
           </div>
-        )}
+        </div>
       </main>
 
       <footer className="border-t border-slate-200 bg-white mt-auto">
