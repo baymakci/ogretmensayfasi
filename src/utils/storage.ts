@@ -168,7 +168,16 @@ export const DEFAULT_GAMES: GameItem[] = [
     gradeOrTopic: '5. Sınıf · Etkileşimli Oyun',
     createdAt: '2026-12-07T06:27:36.000Z',
   },
+  {
+    id: 'game-onluga-yuvarla',
+    title: 'Onluğa Yuvarla',
+    url: 'https://baymakci.my.canva.site/',
+    gradeOrTopic: 'Matematik · Etkileşimli Oyun',
+    createdAt: '2026-12-07T10:06:31.000Z',
+  },
 ];
+
+const GAMES_SEED_V2_KEY = 'ogretmen_masasi_games_seeded_v2';
 
 export function loadGames(): GameItem[] {
   try {
@@ -176,9 +185,23 @@ export function loadGames(): GameItem[] {
     if (raw) {
       const parsed = JSON.parse(raw) as GameItem[];
       if (Array.isArray(parsed) && parsed.length > 0) {
+        const alreadySeededV2 = localStorage.getItem(GAMES_SEED_V2_KEY) === '1';
+        const hasOnlugaYuvarla = parsed.some(
+          (g) => g.id === 'game-onluga-yuvarla' || g.url === 'https://baymakci.my.canva.site/'
+        );
+        if (!alreadySeededV2 && !hasOnlugaYuvarla) {
+          const updated = [...parsed, DEFAULT_GAMES[1]];
+          localStorage.setItem(STORAGE_KEYS.GAMES, JSON.stringify(updated));
+          localStorage.setItem(GAMES_SEED_V2_KEY, '1');
+          return updated;
+        }
+        if (!alreadySeededV2) {
+          localStorage.setItem(GAMES_SEED_V2_KEY, '1');
+        }
         return parsed;
       }
     }
+    localStorage.setItem(GAMES_SEED_V2_KEY, '1');
   } catch {
     // Ignore
   }
@@ -188,6 +211,7 @@ export function loadGames(): GameItem[] {
 export function saveGames(games: GameItem[]): void {
   try {
     localStorage.setItem(STORAGE_KEYS.GAMES, JSON.stringify(games));
+    localStorage.setItem(GAMES_SEED_V2_KEY, '1');
   } catch {
     // Ignore
   }
