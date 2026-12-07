@@ -58,7 +58,7 @@ export default function App() {
     if (loadStudents() !== null) return;
 
     let cancelled = false;
-    fetch('/assets/aistudio/__renci_takip_bc3665e2')
+    fetch(`${import.meta.env.BASE_URL}assets/aistudio/__renci_takip_bc3665e2`)
       .then((res) => (res.ok ? res.text() : Promise.reject(new Error('CSV okunamadı'))))
       .then((csvText) => {
         if (cancelled) return;
