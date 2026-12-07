@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: 22
       - name: Bağımlılıkları Yükle
-        run: npm install
+        run: npm install --legacy-peer-deps
       - name: Derle (Build)
         run: npm run build
       - name: GitHub Pages Paketi Yükle
