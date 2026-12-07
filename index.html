@@ -9,6 +9,7 @@
     <meta property="og:description" content="Öğrenci takip çizelgesi, görsel arşivi, canlı saat ve takvim ile not yönetimini bir araya getiren kişisel öğretmen çalışma alanı." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="data:," />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -16,5 +17,26 @@
   <body class="bg-slate-50 text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      (function () {
+        if (window.location.pathname.indexOf('/docs') !== -1) return;
+        setTimeout(function () {
+          var root = document.getElementById('root');
+          var hasViteDev = document.querySelector('script[src*="@vite/client"]');
+          var hasBuiltBundle = document.querySelector('script[src*="/assets/"], script[src^="./assets/"]');
+          if (root && !root.hasChildNodes() && !hasViteDev && !hasBuiltBundle) {
+            fetch('./docs/index.html', { method: 'HEAD' })
+              .then(function (res) {
+                if (res.ok) {
+                  window.location.replace('./docs/');
+                } else {
+                  root.innerHTML = '<div style="max-width:460px;margin:64px auto;padding:24px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;font-family:system-ui,sans-serif;color:#0f172a"><h1 style="font-size:18px;margin:0 0 8px">GitHub Pages Yayın Ayarı Gerekli</h1><p style="font-size:14px;color:#475569;line-height:1.5;margin:0">Depo ayarlarında <strong>Settings → Pages</strong> altından kaynak olarak <strong>GitHub Actions</strong> veya <strong>/docs</strong> klasörünü seçin.</p></div>';
+                }
+              })
+              .catch(function () {});
+          }
+        }, 300);
+      })();
+    </script>
   </body>
 </html>

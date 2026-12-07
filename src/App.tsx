@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { LoginScreen } from './components/LoginScreen';
 import { StudentTrackingPanel } from './components/StudentTrackingPanel';
@@ -52,30 +52,6 @@ export default function App() {
   );
   const [notes, setNotes] = useState<NoteItem[]>(() => loadNotes());
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
-
-  // Hydrate initial students from the attached workspace CSV asset if not yet saved in localStorage
-  useEffect(() => {
-    if (loadStudents() !== null) return;
-
-    let cancelled = false;
-    fetch(`${import.meta.env.BASE_URL}assets/aistudio/__renci_takip_bc3665e2`)
-      .then((res) => (res.ok ? res.text() : Promise.reject(new Error('CSV okunamadı'))))
-      .then((csvText) => {
-        if (cancelled) return;
-        const parsed = parseStudentCsv(csvText);
-        if (parsed.length > 0) {
-          setStudents(parsed);
-          saveStudents(parsed);
-        }
-      })
-      .catch(() => {
-        // Fallback already populated
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const handleLoginSuccess = () => {
     saveStoredAuth(true);
