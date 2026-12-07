@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  ExternalLink,
   FolderOpen,
   Gamepad2,
   LayoutDashboard,
@@ -343,6 +344,62 @@ export default function App() {
             </p>
           </div>
         </div>
+
+        {/* Haftalık Ders İçerikleri (12. Hafta) */}
+        <section
+          aria-label="Bu haftanın ders içerikleri"
+          className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4"
+        >
+          <div className="bg-white border border-slate-200 rounded-xl px-5 py-4 flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <a
+                href="https://btydersnotlari.com/2026/12/06/1-donem-12-hafta-5-sinif-kelime-islemci-dosyasi-gelistirme/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:text-blue-800 hover:underline whitespace-nowrap"
+              >
+                <span>5. Sınıflarda Bu Hafta</span>
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              </a>
+              <p className="mt-1 text-xs text-slate-500 truncate">
+                12. Hafta · Kelime İşlemci Dosyası Geliştirme
+              </p>
+            </div>
+            <a
+              href="https://btydersnotlari.com/5-sinif-tymm-icerikleri/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              Tüm İçerikler
+            </a>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-xl px-5 py-4 flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <a
+                href="https://btydersnotlari.com/2026/12/06/1-donem-12-hafta-6-sinif-yapay-zekada-verinin-rolu/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:text-blue-800 hover:underline whitespace-nowrap"
+              >
+                <span>6. Sınıflarda Bu Hafta</span>
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              </a>
+              <p className="mt-1 text-xs text-slate-500 truncate">
+                12. Hafta · Yapay Zekâda Verinin Rolü
+              </p>
+            </div>
+            <a
+              href="https://btydersnotlari.com/6-sinif-icerikler/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              Tüm İçerikler
+            </a>
+          </div>
+        </section>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Side: Vertical Menu + Contextual Left Panel */}
