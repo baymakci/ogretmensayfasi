@@ -1,0 +1,524 @@
+import { useEffect, useMemo, useState } from 'react';
+import { LogOut } from 'lucide-react';
+import { LoginScreen } from './components/LoginScreen';
+import { StudentTrackingPanel } from './components/StudentTrackingPanel';
+import { GamesPanel } from './components/GamesPanel';
+import { ClockCalendarPanel } from './components/ClockCalendarPanel';
+import { ArchivePanel } from './components/ArchivePanel';
+import { NotesPanel } from './components/NotesPanel';
+import {
+  ArchiveEntry,
+  ExternalLinksConfig,
+  GameItem,
+  LeftPanelTab,
+  NoteCategory,
+  NoteItem,
+  StudentRow,
+  WorkspaceTab,
+} from './types';
+import {
+  DEFAULT_CSV_FALLBACK,
+  loadArchiveEntries,
+  loadGames,
+  loadLinksConfig,
+  loadNotes,
+  loadStoredAuth,
+  loadStudents,
+  parseStudentCsv,
+  saveArchiveEntries,
+  saveGames,
+  saveLinksConfig,
+  saveNotes,
+  saveStoredAuth,
+  saveStudents,
+} from './utils/storage';
+
+export default function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() =>
+    loadStoredAuth()
+  );
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('overview');
+  const [leftTab, setLeftTab] = useState<LeftPanelTab>('students');
+  const [linksConfig, setLinksConfig] = useState<ExternalLinksConfig>(() =>
+    loadLinksConfig()
+  );
+  const [students, setStudents] = useState<StudentRow[]>(() => {
+    const stored = loadStudents();
+    return stored ?? parseStudentCsv(DEFAULT_CSV_FALLBACK);
+  });
+  const [games, setGames] = useState<GameItem[]>(() => loadGames());
+  const [archiveEntries, setArchiveEntries] = useState<ArchiveEntry[]>(() =>
+    loadArchiveEntries()
+  );
+  const [notes, setNotes] = useState<NoteItem[]>(() => loadNotes());
+  const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
+
+  // Hydrate initial students from the attached workspace CSV asset if not yet saved in localStorage
+  useEffect(() => {
+    if (loadStudents() !== null) return;
+
+    let cancelled = false;
+    fetch('/assets/aistudio/__renci_takip_bc3665e2')
+      .then((res) => (res.ok ? res.text() : Promise.reject(new Error('CSV okunamadı'))))
+      .then((csvText) => {
+        if (cancelled) return;
+        const parsed = parseStudentCsv(csvText);
+        if (parsed.length > 0) {
+          setStudents(parsed);
+          saveStudents(parsed);
+        }
+      })
+      .catch(() => {
+        // Fallback already populated
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleLoginSuccess = () => {
+    saveStoredAuth(true);
+    setIsAuthenticated(true);
+  };
+
+  const handleLogout = () => {
+    saveStoredAuth(false);
+    setIsAuthenticated(false);
+  };
+
+  const handleUpdateStudentTrackingUrl = (url: string) => {
+    const updated = { ...linksConfig, studentTrackingUrl: url };
+    setLinksConfig(updated);
+    saveLinksConfig(updated);
+  };
+
+  const handleUpdateArchiveUrl = (url: string) => {
+    const updated = { ...linksConfig, archiveUrl: url };
+    setLinksConfig(updated);
+    saveLinksConfig(updated);
+  };
+
+  const handleUpdateStudentCell = (
+    studentId: string,
+    colIndex: number,
+    value: string
+  ) => {
+    setStudents((prev) => {
+      const next = prev.map((student) => {
+        if (student.id !== studentId) return student;
+        const nextCols = [...student.columns] as StudentRow['columns'];
+        nextCols[colIndex] = value;
+        return { ...student, columns: nextCols };
+      });
+      saveStudents(next);
+      return next;
+    });
+  };
+
+  const handleAddStudent = (name: string) => {
+    const formattedName = name.charAt(0).toLocaleUpperCase('tr-TR') + name.slice(1);
+    const newRow: StudentRow = {
+      id: `student-${Date.now()}`,
+      name: formattedName,
+      columns: ['', '', '', '', ''],
+    };
+    setStudents((prev) => {
+      const next = [...prev, newRow];
+      saveStudents(next);
+      return next;
+    });
+  };
+
+  const handleDeleteStudent = (studentId: string) => {
+    setStudents((prev) => {
+      const next = prev.filter((s) => s.id !== studentId);
+      saveStudents(next);
+      return next;
+    });
+  };
+
+  const handleAddArchiveEntry = (title: string, url: string, folder: string) => {
+    const newEntry: ArchiveEntry = {
+      id: `archive-${Date.now()}`,
+      title,
+      url,
+      folder,
+      createdAt: new Date().toISOString(),
+    };
+    setArchiveEntries((prev) => {
+      const next = [newEntry, ...prev];
+      saveArchiveEntries(next);
+      return next;
+    });
+  };
+
+  const handleDeleteArchiveEntry = (id: string) => {
+    setArchiveEntries((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      saveArchiveEntries(next);
+      return next;
+    });
+  };
+
+  const handleAddGame = (title: string, url: string, gradeOrTopic: string) => {
+    const newGame: GameItem = {
+      id: `game-${Date.now()}`,
+      title,
+      url,
+      gradeOrTopic,
+      createdAt: new Date().toISOString(),
+    };
+    setGames((prev) => {
+      const next = [...prev, newGame];
+      saveGames(next);
+      return next;
+    });
+  };
+
+  const handleDeleteGame = (id: string) => {
+    setGames((prev) => {
+      const next = prev.filter((game) => game.id !== id);
+      saveGames(next);
+      return next;
+    });
+  };
+
+  const handleAddNote = (
+    title: string,
+    content: string,
+    category: NoteCategory,
+    dateKey: string | null
+  ) => {
+    const nowIso = new Date().toISOString();
+    const newNote: NoteItem = {
+      id: `note-${Date.now()}`,
+      title,
+      content,
+      category,
+      dateKey,
+      pinned: false,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    setNotes((prev) => {
+      const next = [newNote, ...prev];
+      saveNotes(next);
+      return next;
+    });
+  };
+
+  const handleUpdateNote = (
+    id: string,
+    title: string,
+    content: string,
+    category: NoteCategory,
+    dateKey: string | null
+  ) => {
+    setNotes((prev) => {
+      const next = prev.map((note) =>
+        note.id === id
+          ? {
+              ...note,
+              title,
+              content,
+              category,
+              dateKey,
+              updatedAt: new Date().toISOString(),
+            }
+          : note
+      );
+      saveNotes(next);
+      return next;
+    });
+  };
+
+  const handleTogglePin = (id: string) => {
+    setNotes((prev) => {
+      const next = prev.map((note) =>
+        note.id === id ? { ...note, pinned: !note.pinned } : note
+      );
+      saveNotes(next);
+      return next;
+    });
+  };
+
+  const handleDeleteNote = (id: string) => {
+    setNotes((prev) => {
+      const next = prev.filter((note) => note.id !== id);
+      saveNotes(next);
+      return next;
+    });
+  };
+
+  const noteCountByDate = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const note of notes) {
+      if (note.dateKey) {
+        counts[note.dateKey] = (counts[note.dateKey] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [notes]);
+
+  if (!isAuthenticated) {
+    return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+      {/* Three-Zone Top Bar */}
+      <header className="bg-white border-b border-slate-200 md:sticky md:top-0 z-20">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+          <a
+            href="#top"
+            onClick={(e) => {
+              e.preventDefault();
+              setActiveTab('overview');
+            }}
+            className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+          >
+            Öğretmen Masası
+          </a>
+
+          <nav
+            aria-label="Ana gezinme"
+            className="hidden md:flex items-center gap-6 text-sm font-medium"
+          >
+            {(
+              [
+                { id: 'overview', label: 'Genel Bakış' },
+                { id: 'students', label: 'Öğrenci Takip' },
+                { id: 'games', label: 'Oyunlarım' },
+                { id: 'archive', label: 'Arşivim' },
+                { id: 'notes', label: 'Notlar' },
+              ] as const
+            ).map((item) => {
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-xs ${
+                    isActive
+                      ? 'border-blue-700 text-slate-900'
+                      : 'border-transparent text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="flex items-center shrink-0">
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Oturumu Kapat</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile View Switcher */}
+      <div className="md:hidden bg-white border-b border-slate-200 px-4 py-2 overflow-x-auto">
+        <div className="flex items-center gap-2">
+          {(
+            [
+              { id: 'overview', label: 'Genel Bakış' },
+              { id: 'students', label: 'Öğrenci Takip' },
+              { id: 'games', label: 'Oyunlarım' },
+              { id: 'archive', label: 'Arşivim' },
+              { id: 'notes', label: 'Notlar' },
+            ] as const
+          ).map((item) => {
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 ${
+                  isActive
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-100 text-slate-700'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Main Workspace */}
+      <main id="top" className="flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 text-balance">
+              Hoş geldiniz, Bayram Öğretmen
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Öğrenci takip çizelgesi, görsel arşivi, takvim ve ders notları tek çalışma alanında.
+            </p>
+          </div>
+        </div>
+
+        {activeTab === 'overview' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Side: Student Tracking & My Games Tabs */}
+            <div className="lg:col-span-4 space-y-3">
+              <div
+                role="tablist"
+                aria-label="Sol panel sekmeleri"
+                className="grid grid-cols-2 gap-1 p-1 bg-slate-200/70 rounded-xl"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={leftTab === 'students'}
+                  onClick={() => setLeftTab('students')}
+                  className={`py-2 px-3 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                    leftTab === 'students'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Öğrenci Takip
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={leftTab === 'games'}
+                  onClick={() => setLeftTab('games')}
+                  className={`py-2 px-3 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                    leftTab === 'games'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Oyunlarım
+                </button>
+              </div>
+
+              {leftTab === 'students' ? (
+                <StudentTrackingPanel
+                  students={students}
+                  externalUrl={linksConfig.studentTrackingUrl}
+                  onUpdateExternalUrl={handleUpdateStudentTrackingUrl}
+                  onUpdateCell={handleUpdateStudentCell}
+                  onAddStudent={handleAddStudent}
+                  onDeleteStudent={handleDeleteStudent}
+                />
+              ) : (
+                <GamesPanel
+                  games={games}
+                  onAddGame={handleAddGame}
+                  onDeleteGame={handleDeleteGame}
+                />
+              )}
+            </div>
+
+            {/* Right Side: Clock & Calendar + Archive + Notes */}
+            <div className="lg:col-span-8 space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+                <ClockCalendarPanel
+                  selectedDateKey={selectedDateKey}
+                  onSelectDateKey={setSelectedDateKey}
+                  noteCountByDate={noteCountByDate}
+                />
+                <ArchivePanel
+                  archiveUrl={linksConfig.archiveUrl}
+                  onUpdateArchiveUrl={handleUpdateArchiveUrl}
+                  entries={archiveEntries}
+                  onAddEntry={handleAddArchiveEntry}
+                  onDeleteEntry={handleDeleteArchiveEntry}
+                />
+              </div>
+
+              <NotesPanel
+                notes={notes}
+                selectedDateKey={selectedDateKey}
+                onClearDateFilter={() => setSelectedDateKey(null)}
+                onAddNote={handleAddNote}
+                onUpdateNote={handleUpdateNote}
+                onTogglePin={handleTogglePin}
+                onDeleteNote={handleDeleteNote}
+              />
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'students' && (
+          <div className="max-w-3xl">
+            <StudentTrackingPanel
+              students={students}
+              externalUrl={linksConfig.studentTrackingUrl}
+              onUpdateExternalUrl={handleUpdateStudentTrackingUrl}
+              onUpdateCell={handleUpdateStudentCell}
+              onAddStudent={handleAddStudent}
+              onDeleteStudent={handleDeleteStudent}
+            />
+          </div>
+        )}
+
+        {activeTab === 'games' && (
+          <div className="max-w-3xl">
+            <GamesPanel
+              games={games}
+              onAddGame={handleAddGame}
+              onDeleteGame={handleDeleteGame}
+            />
+          </div>
+        )}
+
+        {activeTab === 'archive' && (
+          <div className="max-w-3xl">
+            <ArchivePanel
+              archiveUrl={linksConfig.archiveUrl}
+              onUpdateArchiveUrl={handleUpdateArchiveUrl}
+              entries={archiveEntries}
+              onAddEntry={handleAddArchiveEntry}
+              onDeleteEntry={handleDeleteArchiveEntry}
+            />
+          </div>
+        )}
+
+        {activeTab === 'notes' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-4">
+              <ClockCalendarPanel
+                selectedDateKey={selectedDateKey}
+                onSelectDateKey={setSelectedDateKey}
+                noteCountByDate={noteCountByDate}
+              />
+            </div>
+            <div className="lg:col-span-8">
+              <NotesPanel
+                notes={notes}
+                selectedDateKey={selectedDateKey}
+                onClearDateFilter={() => setSelectedDateKey(null)}
+                onAddNote={handleAddNote}
+                onUpdateNote={handleUpdateNote}
+                onTogglePin={handleTogglePin}
+                onDeleteNote={handleDeleteNote}
+              />
+            </div>
+          </div>
+        )}
+      </main>
+
+      <footer className="border-t border-slate-200 bg-white mt-auto">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <span>Öğretmen Masası</span>
+          <span>Veriler tarayıcınızda güvenle saklanır.</span>
+        </div>
+      </footer>
+    </div>
+  );
+}

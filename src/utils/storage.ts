@@ -1,0 +1,254 @@
+import { ArchiveEntry, ExternalLinksConfig, GameItem, NoteItem, StudentRow } from '../types';
+
+export const STORAGE_KEYS = {
+  AUTH: 'ogretmen_masasi_auth_v1',
+  LINKS: 'ogretmen_masasi_links_v1',
+  STUDENTS: 'ogretmen_masasi_students_v1',
+  GAMES: 'ogretmen_masasi_games_v1',
+  ARCHIVE: 'ogretmen_masasi_archive_v1',
+  NOTES: 'ogretmen_masasi_notes_v1',
+} as const;
+
+export const DEFAULT_CSV_FALLBACK = `ad soyad,1,2,3,4,5
+ahmet,,,,,
+mehmet,,,,,
+ayşe,,,,,
+veli,,,,,
+murat,,,,,`;
+
+export function sanitizeExternalUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withProtocol);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function parseStudentCsv(csvText: string): StudentRow[] {
+  const cleanText = csvText.replace(/^\uFEFF/, '').trim();
+  if (!cleanText) return [];
+
+  const lines = cleanText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (lines.length === 0) return [];
+
+  const dataLines = lines[0].toLowerCase().startsWith('ad soyad') ? lines.slice(1) : lines;
+
+  return dataLines.map((line, index) => {
+    const parts = line.split(',').map((cell) => cell.trim());
+    const rawName = parts[0] || `Öğrenci ${index + 1}`;
+    const formattedName = rawName.charAt(0).toLocaleUpperCase('tr-TR') + rawName.slice(1);
+
+    return {
+      id: `student-${index + 1}-${rawName.toLowerCase().replace(/\s+/g, '-')}`,
+      name: formattedName,
+      columns: [
+        parts[1] ?? '',
+        parts[2] ?? '',
+        parts[3] ?? '',
+        parts[4] ?? '',
+        parts[5] ?? '',
+      ],
+    };
+  });
+}
+
+export function exportStudentsToCsv(students: StudentRow[]): string {
+  const header = 'ad soyad,1,2,3,4,5';
+  const rows = students.map((student) => {
+    const safeName = student.name.replace(/,/g, ' ');
+    const cols = student.columns.map((c) => c.replace(/,/g, ' '));
+    return [safeName, ...cols].join(',');
+  });
+  return '\uFEFF' + [header, ...rows].join('\r\n');
+}
+
+export function loadStoredAuth(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.AUTH) === 'authenticated:bayram';
+  } catch {
+    return false;
+  }
+}
+
+export function saveStoredAuth(isAuthenticated: boolean): void {
+  try {
+    if (isAuthenticated) {
+      localStorage.setItem(STORAGE_KEYS.AUTH, 'authenticated:bayram');
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.AUTH);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadLinksConfig(): ExternalLinksConfig {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.LINKS);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<ExternalLinksConfig>;
+      return {
+        studentTrackingUrl: typeof parsed.studentTrackingUrl === 'string' ? parsed.studentTrackingUrl : '',
+        archiveUrl: typeof parsed.archiveUrl === 'string' ? parsed.archiveUrl : '',
+      };
+    }
+  } catch {
+    // Fallback below
+  }
+  return {
+    studentTrackingUrl: '',
+    archiveUrl: '',
+  };
+}
+
+export function saveLinksConfig(config: ExternalLinksConfig): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.LINKS, JSON.stringify(config));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadStudents(): StudentRow[] | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.STUDENTS);
+    if (raw) {
+      return JSON.parse(raw) as StudentRow[];
+    }
+  } catch {
+    // Ignore
+  }
+  return null;
+}
+
+export function saveStudents(students: StudentRow[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(students));
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadArchiveEntries(): ArchiveEntry[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.ARCHIVE);
+    if (raw) {
+      return JSON.parse(raw) as ArchiveEntry[];
+    }
+  } catch {
+    // Ignore
+  }
+  return [];
+}
+
+export function saveArchiveEntries(entries: ArchiveEntry[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.ARCHIVE, JSON.stringify(entries));
+  } catch {
+    // Ignore
+  }
+}
+
+export const DEFAULT_GAMES: GameItem[] = [
+  {
+    id: 'game-donanim-yazilim',
+    title: 'Donanım Yazılım',
+    url: 'https://kaymakcidetapgroup.my.canva.site/5-s-n-f-donan-m-yaz-l-m-oyun',
+    gradeOrTopic: '5. Sınıf · Etkileşimli Oyun',
+    createdAt: '2026-12-07T06:27:36.000Z',
+  },
+];
+
+export function loadGames(): GameItem[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.GAMES);
+    if (raw) {
+      const parsed = JSON.parse(raw) as GameItem[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Ignore
+  }
+  return DEFAULT_GAMES;
+}
+
+export function saveGames(games: GameItem[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.GAMES, JSON.stringify(games));
+  } catch {
+    // Ignore
+  }
+}
+
+export function getTodayDateKey(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function formatTurkishDateFromKey(dateKey: string): string {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  if (!year || !month || !day) return dateKey;
+  const date = new Date(year, month - 1, day);
+  return new Intl.DateTimeFormat('tr-TR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(date);
+}
+
+export function loadNotes(): NoteItem[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.NOTES);
+    if (raw) {
+      return JSON.parse(raw) as NoteItem[];
+    }
+  } catch {
+    // Ignore
+  }
+  const todayKey = getTodayDateKey();
+  return [
+    {
+      id: 'note-initial-1',
+      title: 'Haftalık Öğrenci Değerlendirme Kontrolü',
+      content: 'Ahmet, Mehmet, Ayşe, Veli ve Murat için 1-5 arası etkinlik sütunlarını güncelle.',
+      category: 'Ders Notu',
+      dateKey: todayKey,
+      pinned: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      id: 'note-initial-2',
+      title: 'Yapay Zeka Görsel Arşivi',
+      content: 'Yeni üretilen ders materyali görsellerini Arşivim klasörüne ekle ve kategorize et.',
+      category: 'Hatırlatma',
+      dateKey: todayKey,
+      pinned: false,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+}
+
+export function saveNotes(notes: NoteItem[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(notes));
+  } catch {
+    // Ignore
+  }
+}
