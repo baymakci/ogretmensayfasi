@@ -36,6 +36,10 @@ export default defineConfig(() => {
             return;
           }
           const distDir = path.resolve(__dirname, 'dist');
+          const rootRenkOyun = path.resolve(__dirname, 'renkoyun.html');
+          if (fs.existsSync(distDir) && fs.existsSync(rootRenkOyun)) {
+            fs.copyFileSync(rootRenkOyun, path.resolve(distDir, 'renkoyun.html'));
+          }
           const docsDir = path.resolve(__dirname, 'docs');
           if (fs.existsSync(distDir)) {
             fs.rmSync(docsDir, {recursive: true, force: true});
