@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sanal Paint - El Hareketiyle Çizim</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#172033;background:#f2f5fa}
+*{box-sizing:border-box}body{margin:0;padding:22px}main{max-width:1000px;margin:auto}
+h1{margin:0 0 6px;font-size:clamp(1.5rem,4vw,2.2rem)}p{line-height:1.5}
+.panel{background:#fff;border-radius:16px;padding:18px;box-shadow:0 6px 25px #1b2a4412}
+.stage{position:relative;width:100%;aspect-ratio:4/3;max-height:68vh;margin:auto;background:#111827;border-radius:12px;overflow:hidden}
+video,.layer{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#draw{pointer-events:none}#hand{pointer-events:none}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+button{border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer;background:#2457d6;color:#fff}
+button.secondary{background:#475467}button.danger{background:#b42318}
+button:disabled{opacity:.5;cursor:wait}
+.status{padding:12px 15px;border-radius:10px;background:#eef2ff;font-weight:700}
+.status.good{background:#e9f8ef;color:#17633b}.status.warn{background:#fff1e8;color:#9a3412}
+.palette{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.swatch{width:30px;height:30px;border:3px solid white;outline:1px solid #98a2b3;border-radius:50%;padding:0}
+.swatch.selected{outline:3px solid #2457d6}
+label{display:flex;gap:8px;align-items:center}.small{font-size:.9rem;color:#596579}
+#error{color:#b42318;white-space:pre-wrap}
+@media(max-width:600px){body{padding:12px}.panel{padding:12px}.stage{aspect-ratio:3/4;max-height:60vh}}
+</style>
+</head>
+<body>
+<main>
+<h1>Sanal Paint</h1>
+<p>Elinizi kameraya gösterin. İşaret parmağınızın ucunu hareket ettirerek ekranda çizim yapın. Çizim yapmak için <b>Kalemi bastır</b>, çizimi durdurmak için <b>Kalemi kaldır</b> düğmesini kullanın.</p>
+<section class="panel">
+  <div class="stage">
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="draw" class="layer"></canvas>
+    <canvas id="hand" class="layer"></canvas>
+  </div>
+  <div class="controls">
+    <button id="start">Kamerayı başlat</button>
+    <button id="down" class="secondary" disabled>Kalemi bastır</button>
+    <button id="up" class="secondary" disabled>Kalemi kaldır</button>
+    <button id="clear" class="danger">Temizle</button>
+  </div>
+  <div class="controls">
+    <div class="palette" aria-label="Kalem rengi">
+      <b>Kalem rengi:</b>
+      <button class="swatch selected" data-color="#ef4444" style="background:#ef4444" aria-label="Kırmızı"></button>
+      <button class="swatch" data-color="#2563eb" style="background:#2563eb" aria-label="Mavi"></button>
+      <button class="swatch" data-color="#16a34a" style="background:#16a34a" aria-label="Yeşil"></button>
+      <button class="swatch" data-color="#111827" style="background:#111827" aria-label="Siyah"></button>
+      <button class="swatch" data-color="#f59e0b" style="background:#f59e0b" aria-label="Turuncu"></button>
+      <button class="swatch" data-color="#a855f7" style="background:#a855f7" aria-label="Mor"></button>
+    </div>
+    <label>Kalınlık <input id="size" type="range" min="2" max="24" value="6"><span id="sizeValue">6</span></label>
+  </div>
+  <div id="status" class="status">Kamera başlatılmayı bekliyor</div>
+  <p id="detail" class="small">İlk kullanımda el takip modeli internet üzerinden yüklenir.</p>
+  <p id="error" role="alert"></p>
+</section>
+<p class="small">Kamera erişimi için sayfayı HTTPS üzerinden (GitHub Pages gibi) veya localhost'ta açın. En iyi sonuç için elinizi kameraya tam gösterin ve yeterli ışık sağlayın.</p>
+</main>
+<script type="module">
+import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const video=document.querySelector("#video"), draw=document.querySelector("#draw"), handCanvas=document.querySelector("#hand");
+const dctx=draw.getContext("2d"), hctx=handCanvas.getContext("2d");
+const startBtn=document.querySelector("#start"), downBtn=document.querySelector("#down"), upBtn=document.querySelector("#up");
+const statusEl=document.querySelector("#status"), detailEl=document.querySelector("#detail"), errorEl=document.querySelector("#error");
+const sizeEl=document.querySelector("#size"), sizeValue=document.querySelector("#sizeValue");
+let stream=null, tracker=null, running=false, penDown=false, color="#ef4444", lastPoint=null, raf=0, lastTime=-1;
+sizeEl.addEventListener("input",()=>sizeValue.textContent=sizeEl.value);
+document.querySelectorAll(".swatch").forEach(btn=>btn.addEventListener("click",()=>{
+  document.querySelectorAll(".swatch").forEach(x=>x.classList.remove("selected"));
+  btn.classList.add("selected"); color=btn.dataset.color;
+}));
+downBtn.addEventListener("click",()=>{penDown=true;lastPoint=null;statusEl.textContent="Kalem basılı — çizim yapabilirsiniz";statusEl.className="status good";});
+upBtn.addEventListener("click",()=>{penDown=false;lastPoint=null;statusEl.textContent="Kalem kaldırıldı";statusEl.className="status";});
+document.querySelector("#clear").addEventListener("click",()=>{dctx.clearRect(0,0,draw.width,draw.height);lastPoint=null;});
+async function setup(){
+ const vision=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+ tracker=await HandLandmarker.createFromOptions(vision,{
+  baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:"GPU"},
+  runningMode:"VIDEO",numHands:1
+ });
+}
+function resize(){
+ const w=video.videoWidth,h=video.videoHeight;if(!w||!h)return;
+ for(const c of [draw,handCanvas]){if(c.width!==w||c.height!==h){const temp=document.createElement("canvas");temp.width=c.width;temp.height=c.height;temp.getContext("2d").drawImage(c,0,0);c.width=w;c.height=h;if(c===draw&&temp.width&&temp.height)dctx.drawImage(temp,0,0,w,h);}}
+}
+function frame(){
+ if(!running)return;
+ if(video.readyState>=2&&video.currentTime!==lastTime){
+  lastTime=video.currentTime;resize();hctx.clearRect(0,0,handCanvas.width,handCanvas.height);
+  const result=tracker.detectForVideo(video,performance.now()), lm=result.landmarks?.[0];
+  if(lm){
+   const tip=lm[8], x=(1-tip.x)*draw.width, y=tip.y*draw.height;
+   // Draw a visible fingertip marker.
+   hctx.beginPath();hctx.arc(x,y,12,0,Math.PI*2);hctx.fillStyle="#facc15";hctx.fill();hctx.strokeStyle="#111827";hctx.lineWidth=3;hctx.stroke();
+   if(penDown){
+    if(lastPoint){dctx.beginPath();dctx.moveTo(lastPoint.x,lastPoint.y);dctx.lineTo(x,y);dctx.strokeStyle=color;dctx.lineWidth=Number(sizeEl.value);dctx.lineCap="round";dctx.lineJoin="round";dctx.stroke();}
+    lastPoint={x,y};
+   }else lastPoint=null;
+   statusEl.textContent=penDown?"Kalem basılı — çizim yapılıyor":"El algılandı — çizmek için kalemi bastırın";
+   statusEl.className="status good";
+   detailEl.textContent="İşaret parmağı ucu takip ediliyor.";
+  }else{
+   lastPoint=null;statusEl.textContent="El algılanamadı";statusEl.className="status warn";
+   detailEl.textContent="Elinizi kameranın görüş alanına getirip açıkça gösterin.";
+  }
+ }
+ raf=requestAnimationFrame(frame);
+}
+startBtn.addEventListener("click",async()=>{
+ errorEl.textContent="";startBtn.disabled=true;statusEl.textContent="Model yükleniyor…";
+ try{
+  if(!tracker)await setup();
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});
+  video.srcObject=stream;await video.play();running=true;startBtn.disabled=true;downBtn.disabled=false;upBtn.disabled=false;frame();
+ }catch(e){
+  startBtn.disabled=false;statusEl.textContent="Başlatılamadı";
+  errorEl.textContent="Kamera veya el takip modeli başlatılamadı: "+e.message+"\nHTTPS kullandığınızdan ve kamera izni verdiğinizden emin olun.";
+ }
+});
+function stop(){
+ running=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;
+ hctx.clearRect(0,0,handCanvas.width,handCanvas.height);penDown=false;lastPoint=null;
+ startBtn.disabled=false;downBtn.disabled=true;upBtn.disabled=true;statusEl.textContent="Kamera durduruldu";statusEl.className="status";
+}
+window.addEventListener("pagehide",stop);
+</script>
+</body>
+</html>
