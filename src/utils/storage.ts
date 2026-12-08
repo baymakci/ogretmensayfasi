@@ -182,6 +182,7 @@ const HARITADA_BUL_URL =
   'https://baymakci.my.canva.site/t-rkiye-iller-oyun-haritas';
 const RENK_OYUNU_URL = './renkoyun.html';
 const YUZ_ALGILAMA_URL = './yuzalgilama.html';
+const LANDMARK_ORNEGI_URL = './landmark.html';
 
 export const DEFAULT_GAMES: GameItem[] = [
   {
@@ -219,9 +220,16 @@ export const DEFAULT_GAMES: GameItem[] = [
     gradeOrTopic: 'Kamera Yüz Takibi · yuzalgilama.html',
     createdAt: '2026-12-08T09:04:55.000Z',
   },
+  {
+    id: 'game-landmark-ornegi',
+    title: 'Landmark Örneği',
+    url: LANDMARK_ORNEGI_URL,
+    gradeOrTopic: 'Landmark Uygulaması · landmark.html',
+    createdAt: '2026-12-08T09:11:25.000Z',
+  },
 ];
 
-const GAMES_SEED_V7_KEY = 'ogretmen_masasi_games_seeded_v7';
+const GAMES_SEED_V8_KEY = 'ogretmen_masasi_games_seeded_v8';
 
 export function loadGames(): GameItem[] {
   try {
@@ -229,8 +237,8 @@ export function loadGames(): GameItem[] {
     if (raw) {
       const parsed = JSON.parse(raw) as GameItem[];
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const alreadySeededV7 = localStorage.getItem(GAMES_SEED_V7_KEY) === '1';
-        if (!alreadySeededV7) {
+        const alreadySeededV8 = localStorage.getItem(GAMES_SEED_V8_KEY) === '1';
+        if (!alreadySeededV8) {
           let updated = parsed.map((game) => {
             if (game.id === 'game-donanim-yazilim') {
               return { ...game, url: DONANIM_YAZILIM_URL };
@@ -273,14 +281,21 @@ export function loadGames(): GameItem[] {
           if (!hasYuzAlgilama) {
             updated = [...updated, DEFAULT_GAMES[4]];
           }
+          const hasLandmark = updated.some(
+            (g) =>
+              g.id === 'game-landmark-ornegi' || g.url === LANDMARK_ORNEGI_URL
+          );
+          if (!hasLandmark) {
+            updated = [...updated, DEFAULT_GAMES[5]];
+          }
           localStorage.setItem(STORAGE_KEYS.GAMES, JSON.stringify(updated));
-          localStorage.setItem(GAMES_SEED_V7_KEY, '1');
+          localStorage.setItem(GAMES_SEED_V8_KEY, '1');
           return updated;
         }
         return parsed;
       }
     }
-    localStorage.setItem(GAMES_SEED_V7_KEY, '1');
+    localStorage.setItem(GAMES_SEED_V8_KEY, '1');
   } catch {
     // Ignore
   }
@@ -290,7 +305,7 @@ export function loadGames(): GameItem[] {
 export function saveGames(games: GameItem[]): void {
   try {
     localStorage.setItem(STORAGE_KEYS.GAMES, JSON.stringify(games));
-    localStorage.setItem(GAMES_SEED_V7_KEY, '1');
+    localStorage.setItem(GAMES_SEED_V8_KEY, '1');
   } catch {
     // Ignore
   }
