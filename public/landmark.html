@@ -1,237 +1,160 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Landmark Örneği — El İşaret Noktaları</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Landmark ile Ağız Açık/Kapalı Tespiti</title>
   <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: #121318;
-      color: #f3f4f6;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      gap: 12px;
-    }
-
-    .topbar {
-      width: 100%;
-      max-width: 960px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      background: #1d1f27;
-      padding: 12px 16px;
-      border-radius: 12px;
-      border: 1px solid #2e3240;
-    }
-
-    .status {
-      font-size: 14px;
-      color: #cbd5e1;
-    }
-
-    button {
-      background: #2563eb;
-      color: #ffffff;
-      border: none;
-      border-radius: 8px;
-      padding: 10px 16px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.2s ease;
-    }
-
-    button:hover:not(:disabled) {
-      background: #1d4ed8;
-    }
-
-    button:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .stage-wrapper {
-      position: relative;
-      width: 100%;
-      max-width: 960px;
-      aspect-ratio: 16 / 10;
-      background: #000000;
-      border-radius: 14px;
-      overflow: hidden;
-      border: 1px solid #2e3240;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-    }
-
-    video {
-      display: none;
-    }
-
-    canvas {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
-    .hint {
-      font-size: 13px;
-      color: #94a3b8;
-      text-align: center;
-      max-width: 960px;
-    }
+    :root { color-scheme: light; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+    body { margin: 0; padding: 24px; background: #f3f6fb; color: #172033; }
+    main { max-width: 900px; margin: auto; }
+    h1 { font-size: clamp(1.5rem, 4vw, 2.2rem); margin: 0 0 8px; }
+    p { line-height: 1.5; }
+    .panel { background: white; border-radius: 16px; padding: 18px; box-shadow: 0 5px 24px #17203312; }
+    .stage { position: relative; width: 100%; aspect-ratio: 4/3; background: #111827; border-radius: 12px; overflow: hidden; }
+    video, canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+    #overlay { pointer-events: none; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; align-items: center; }
+    button { border: 0; border-radius: 10px; padding: 11px 17px; font-weight: 650; cursor: pointer; background: #2457d6; color: white; }
+    button:disabled { opacity: .5; cursor: wait; }
+    .status { font-size: 1.35rem; font-weight: 750; padding: 14px 16px; border-radius: 12px; background: #eef2ff; }
+    .status.open { color: #a13b12; background: #fff1e8; }
+    .status.closed { color: #17633b; background: #e9f8ef; }
+    .small { color: #586174; font-size: .92rem; }
+    #error { color: #b42318; white-space: pre-wrap; }
+    label { display: flex; align-items: center; gap: 8px; }
+    input[type=range] { width: 150px; }
   </style>
 </head>
 <body>
-  <div class="topbar">
-    <button id="startBtn" type="button">Kamerayı Başlat</button>
-    <div id="statusText" class="status">Hazır — El landmark noktalarını görmek için kamerayı başlatın.</div>
-  </div>
+<main>
+  <h1>Landmark ile Ağzın Açık / Kapalı Oluşunu Tespit</h1>
+  <p>Web kameranızdan yüzün ağız bölgesi işaret noktaları izlenir. Üst ve alt dudak arasındaki mesafeye göre ağız durumu tahmin edilir.</p>
+  <section class="panel">
+    <div class="stage">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="overlay"></canvas>
+    </div>
+    <div class="controls">
+      <button id="start">Kamerayı başlat</button>
+      <button id="stop" disabled>Durdur</button>
+      <label>Hassasiyet
+        <input id="threshold" type="range" min="0.015" max="0.09" step="0.0025" value="0.045">
+        <span id="thresholdValue">0.045</span>
+      </label>
+    </div>
+    <div id="status" class="status">Kamera başlatılmayı bekliyor</div>
+    <p id="detail" class="small">Yüz algılandığında ağız açıklığı ölçümü burada gösterilir.</p>
+    <p id="error" role="alert"></p>
+  </section>
+  <p class="small">Not: Kamera erişimi için sayfanın HTTPS üzerinden (GitHub Pages gibi) veya localhost'ta açılması gerekir. İlk açılışta yüz algılama modeli internetten yüklenir.</p>
+</main>
+<script type="module">
+  import { FilesetResolver, FaceLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 
-  <div class="stage-wrapper">
-    <video id="webcam" playsinline autoplay muted></video>
-    <canvas id="canvas" width="960" height="600"></canvas>
-  </div>
+  const video = document.querySelector("#video");
+  const canvas = document.querySelector("#overlay");
+  const ctx = canvas.getContext("2d");
+  const startBtn = document.querySelector("#start");
+  const stopBtn = document.querySelector("#stop");
+  const statusEl = document.querySelector("#status");
+  const detailEl = document.querySelector("#detail");
+  const errorEl = document.querySelector("#error");
+  const thresholdEl = document.querySelector("#threshold");
+  const thresholdValue = document.querySelector("#thresholdValue");
+  let stream = null, landmarker = null, running = false, rafId = 0, lastVideoTime = -1;
 
-  <p class="hint">
-    Elinizdeki 21 landmark noktası ve parmak eklem bağlantıları gerçek zamanlı olarak numaralandırılır.
-  </p>
+  thresholdEl.addEventListener("input", () => thresholdValue.textContent = Number(thresholdEl.value).toFixed(3));
 
-  <script type="module">
-    import {
-      HandLandmarker,
-      FilesetResolver
-    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
+  async function loadModel() {
+    const vision = await FilesetResolver.forVisionTasks(
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+    );
+    landmarker = await FaceLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+        delegate: "GPU"
+      },
+      runningMode: "VIDEO",
+      numFaces: 1
+    });
+  }
 
-    const WIDTH = 960;
-    const HEIGHT = 600;
+  function drawPoint(point, color) {
+    ctx.beginPath();
+    ctx.arc(point.x * canvas.width, point.y * canvas.height, 4, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
 
-    const startBtn = document.getElementById("startBtn");
-    const statusText = document.getElementById("statusText");
-    const video = document.getElementById("webcam");
-    const canvas = document.getElementById("canvas");
-    const ctx = canvas.getContext("2d");
+  function loop() {
+    if (!running) return;
+    if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+      lastVideoTime = video.currentTime;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const result = landmarker.detectForVideo(video, performance.now());
+      const face = result.faceLandmarks?.[0];
+      if (face) {
+        // MediaPipe Face Mesh: 13 = üst dudak, 14 = alt dudak.
+        const upper = face[13], lower = face[14];
+        // Ölçeği yüz yüksekliğine göre normalize et; böylece kamera uzaklığı etkisi azalır.
+        const forehead = face[10], chin = face[152];
+        const faceHeight = Math.max(Math.abs(chin.y - forehead.y), 0.001);
+        const opening = Math.abs(lower.y - upper.y) / faceHeight;
+        const isOpen = opening > Number(thresholdEl.value);
 
-    let handLandmarker = null;
-    let running = false;
-    let lastVideoTime = -1;
-
-    async function initHandLandmarker() {
-      statusText.textContent = "Landmark modeli yükleniyor...";
-      const vision = await FilesetResolver.forVisionTasks(
-        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-      );
-
-      handLandmarker = await HandLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath:
-            "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-          delegate: "GPU"
-        },
-        runningMode: "VIDEO",
-        numHands: 2,
-        minHandDetectionConfidence: 0.55,
-        minHandPresenceConfidence: 0.55,
-        minTrackingConfidence: 0.55
-      });
+        drawPoint(upper, "#22c55e");
+        drawPoint(lower, "#f97316");
+        statusEl.textContent = isOpen ? "Ağzın açık" : "Ağzın kapalı";
+        statusEl.className = "status " + (isOpen ? "open" : "closed");
+        detailEl.textContent = `Ağız açıklığı: ${opening.toFixed(3)} · Eşik: ${Number(thresholdEl.value).toFixed(3)}`;
+      } else {
+        statusEl.textContent = "Yüz algılanamadı";
+        statusEl.className = "status";
+        detailEl.textContent = "Yüzünüzü kameraya doğru çevirin ve ışığın yeterli olduğundan emin olun.";
+      }
     }
+    rafId = requestAnimationFrame(loop);
+  }
 
-    async function startCamera() {
+  startBtn.addEventListener("click", async () => {
+    errorEl.textContent = "";
+    startBtn.disabled = true;
+    try {
+      if (!landmarker) {
+        statusEl.textContent = "Yüz algılama modeli yükleniyor…";
+        await loadModel();
+      }
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+      video.srcObject = stream;
+      await video.play();
+      running = true;
       startBtn.disabled = true;
-      try {
-        if (!handLandmarker) {
-          await initHandLandmarker();
-        }
-
-        statusText.textContent = "Kamera izni isteniyor...";
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: WIDTH, height: HEIGHT, facingMode: "user" },
-          audio: false
-        });
-
-        video.srcObject = stream;
-        await video.play();
-
-        running = true;
-        statusText.textContent = "Aktif — Elinizi kameraya gösterin.";
-        requestAnimationFrame(renderLoop);
-      } catch (err) {
-        console.error(err);
-        statusText.textContent = "Kamera açılamadı veya izin verilmedi.";
-        startBtn.disabled = false;
-      }
+      stopBtn.disabled = false;
+      loop();
+    } catch (err) {
+      startBtn.disabled = false;
+      statusEl.textContent = "Başlatılamadı";
+      errorEl.textContent = "Kamera veya model başlatılamadı: " + err.message +
+        "\nSayfayı HTTPS üzerinden açtığınızdan ve tarayıcıda kamera izni verdiğinizden emin olun.";
     }
+  });
 
-    function drawLandmarks(landmarks) {
-      const connections = HandLandmarker.HAND_CONNECTIONS;
-      ctx.save();
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
-      ctx.lineWidth = 2.5;
-
-      for (const conn of connections) {
-        const p1 = landmarks[conn.start];
-        const p2 = landmarks[conn.end];
-        ctx.beginPath();
-        ctx.moveTo(p1.x * WIDTH, p1.y * HEIGHT);
-        ctx.lineTo(p2.x * WIDTH, p2.y * HEIGHT);
-        ctx.stroke();
-      }
-
-      landmarks.forEach((pt, idx) => {
-        const x = pt.x * WIDTH;
-        const y = pt.y * HEIGHT;
-        ctx.beginPath();
-        ctx.arc(x, y, idx === 8 ? 7 : 5, 0, Math.PI * 2);
-        ctx.fillStyle = idx === 8 ? "#22c55e" : "#ffffff";
-        ctx.fill();
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = "#0f172a";
-        ctx.stroke();
-
-        ctx.font = "bold 11px sans-serif";
-        ctx.fillStyle = "#fde047";
-        ctx.fillText(String(idx), x + 7, y - 4);
-      });
-      ctx.restore();
-    }
-
-    function renderLoop(nowMs) {
-      if (!running) return;
-
-      ctx.save();
-      ctx.translate(WIDTH, 0);
-      ctx.scale(-1, 1);
-      ctx.drawImage(video, 0, 0, WIDTH, HEIGHT);
-      ctx.restore();
-
-      if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
-        lastVideoTime = video.currentTime;
-        const results = handLandmarker.detectForVideo(video, nowMs);
-
-        if (results.landmarks && results.landmarks.length > 0) {
-          for (const hand of results.landmarks) {
-            const mirrored = hand.map((lm) => ({ ...lm, x: 1 - lm.x }));
-            drawLandmarks(mirrored);
-          }
-        }
-      }
-
-      requestAnimationFrame(renderLoop);
-    }
-
-    startBtn.addEventListener("click", startCamera);
-  </script>
+  stopBtn.addEventListener("click", () => {
+    running = false;
+    cancelAnimationFrame(rafId);
+    if (stream) stream.getTracks().forEach(track => track.stop());
+    stream = null;
+    video.srcObject = null;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    statusEl.textContent = "Kamera durduruldu";
+    statusEl.className = "status";
+    detailEl.textContent = "Yeniden başlatmak için Kamerayı başlat düğmesine basın.";
+    stopBtn.disabled = true;
+    startBtn.disabled = false;
+  });
+</script>
 </body>
 </html>

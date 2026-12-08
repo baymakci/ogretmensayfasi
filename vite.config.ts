@@ -36,7 +36,7 @@ export default defineConfig(() => {
             return;
           }
           const distDir = path.resolve(__dirname, 'dist');
-          for (const htmlFile of ['renkoyun.html', 'yuzalgilama.html', 'landmark.html']) {
+          for (const htmlFile of ['renkoyun.html', 'yuzalgilama.html', 'landmark.html', 'sanalpaint.html']) {
             const rootHtml = path.resolve(__dirname, htmlFile);
             if (fs.existsSync(distDir) && fs.existsSync(rootHtml)) {
               fs.copyFileSync(rootHtml, path.resolve(distDir, htmlFile));
