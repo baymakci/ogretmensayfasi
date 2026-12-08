@@ -1,6 +1,6 @@
 {
   "name": "Öğretmen Masası",
   "description": "Öğrenci takip çizelgesi, görsel arşivi, canlı saat ve takvim ile not yönetimini bir araya getiren kişisel öğretmen çalışma alanı.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["camera"],
   "majorCapabilities": []
 }
