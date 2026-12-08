@@ -1,42 +1,373 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="tr">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Öğretmen Masası — Öğrenci Takip, Arşiv ve Not Çalışma Alanı</title>
-    <meta name="description" content="Öğrenci takip çizelgesi, görsel arşivi, canlı saat ve takvim ile not yönetimini bir araya getiren kişisel öğretmen çalışma alanı." />
-    <meta property="og:title" content="Öğretmen Masası" />
-    <meta property="og:description" content="Öğrenci takip çizelgesi, görsel arşivi, canlı saat ve takvim ile not yönetimini bir araya getiren kişisel öğretmen çalışma alanı." />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="data:," />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
-  </head>
-  <body class="bg-slate-50 text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900">
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-    <script>
-      (function () {
-        if (window.location.pathname.indexOf('/docs') !== -1) return;
-        setTimeout(function () {
-          var root = document.getElementById('root');
-          var hasViteDev = document.querySelector('script[src*="@vite/client"]');
-          var hasBuiltBundle = document.querySelector('script[src*="/assets/"], script[src^="./assets/"]');
-          if (root && !root.hasChildNodes() && !hasViteDev && !hasBuiltBundle) {
-            fetch('./docs/index.html', { method: 'HEAD' })
-              .then(function (res) {
-                if (res.ok) {
-                  window.location.replace('./docs/');
-                } else {
-                  root.innerHTML = '<div style="max-width:460px;margin:64px auto;padding:24px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;font-family:system-ui,sans-serif;color:#0f172a"><h1 style="font-size:18px;margin:0 0 8px">GitHub Pages Yayın Ayarı Gerekli</h1><p style="font-size:14px;color:#475569;line-height:1.5;margin:0">Depo ayarlarında <strong>Settings → Pages</strong> altından kaynak olarak <strong>GitHub Actions</strong> veya <strong>/docs</strong> klasörünü seçin.</p></div>';
-                }
-              })
-              .catch(function () {});
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Renk Eşleme - İşaret Parmağı Takibi</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #121318;
+      color: #f3f4f6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .topbar {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #1d1f27;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid #2e3240;
+    }
+
+    .status {
+      font-size: 14px;
+      color: #cbd5e1;
+    }
+
+    button {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: #1d4ed8;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .stage-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 960px;
+      aspect-ratio: 16 / 10;
+      background: #000000;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid #2e3240;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    video {
+      display: none;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hint {
+      font-size: 13px;
+      color: #94a3b8;
+      text-align: center;
+      max-width: 960px;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <button id="startBtn" type="button">Kamerayı Başlat</button>
+    <div id="statusText" class="status">Hazır — Kamerayı başlatmak için butona tıklayın.</div>
+  </div>
+
+  <div class="stage-wrapper">
+    <video id="webcam" playsinline autoplay muted></video>
+    <canvas id="canvas" width="960" height="600"></canvas>
+  </div>
+
+  <p class="hint">
+    İşaret parmağınızın ucunu (8. nokta) altta yazan hedef renkteki üst dairenin üzerinde 0,6 saniye tutun.
+  </p>
+
+  <script type="module">
+    import {
+      HandLandmarker,
+      FilesetResolver
+    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
+
+    // Python kodundaki 4 renk ve ayarlar
+    const COLORS = [
+      { key: "SARI", css: "#ffeb00" },
+      { key: "KIRMIZI", css: "#e60000" },
+      { key: "MAVİ", css: "#005aeb" },
+      { key: "TURUNCU", css: "#ff8c00" }
+    ];
+
+    const WIDTH = 960;
+    const HEIGHT = 600;
+    const CIRCLE_RADIUS = 55;
+    const CIRCLE_Y = 105;
+    const DWELL_TIME_MS = 600;
+
+    // 20 punto (yaklaşık 27 px) Türkçe yazı boyutu
+    const FONT_20PT_PX = Math.round(20 * 96 / 72);
+
+    const startBtn = document.getElementById("startBtn");
+    const statusText = document.getElementById("statusText");
+    const video = document.getElementById("webcam");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    const spacing = WIDTH / (COLORS.length + 1);
+    const circleCenters = COLORS.map((color, idx) => ({
+      x: spacing * (idx + 1),
+      y: CIRCLE_Y,
+      color
+    }));
+
+    let handLandmarker = null;
+    let running = false;
+    let lastVideoTime = -1;
+
+    let currentTarget = pickNextColor(null);
+    let score = 0;
+    let hoverStartMs = null;
+    let lastHoveredKey = null;
+
+    function pickNextColor(currentKey) {
+      const candidates = currentKey
+        ? COLORS.filter((c) => c.key !== currentKey)
+        : COLORS;
+      return candidates[Math.floor(Math.random() * candidates.length)];
+    }
+
+    async function initHandLandmarker() {
+      statusText.textContent = "El takip modeli yükleniyor...";
+      const vision = await FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+      );
+
+      handLandmarker = await HandLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+          delegate: "GPU"
+        },
+        runningMode: "VIDEO",
+        numHands: 1,
+        minHandDetectionConfidence: 0.6,
+        minHandPresenceConfidence: 0.6,
+        minTrackingConfidence: 0.6
+      });
+    }
+
+    async function startCamera() {
+      startBtn.disabled = true;
+      try {
+        if (!handLandmarker) {
+          await initHandLandmarker();
+        }
+
+        statusText.textContent = "Kamera izni isteniyor...";
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: WIDTH, height: HEIGHT, facingMode: "user" },
+          audio: false
+        });
+
+        video.srcObject = stream;
+        await video.play();
+
+        running = true;
+        statusText.textContent = "Aktif — İşaret parmağınızla hedef renge dokunun.";
+        requestAnimationFrame(renderLoop);
+      } catch (err) {
+        console.error(err);
+        statusText.textContent = "Kamera açılamadı veya izin verilmedi.";
+        startBtn.disabled = false;
+      }
+    }
+
+    function drawHandSkeleton(landmarks) {
+      const connections = HandLandmarker.HAND_CONNECTIONS;
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+      ctx.lineWidth = 2;
+
+      for (const conn of connections) {
+        const p1 = landmarks[conn.start];
+        const p2 = landmarks[conn.end];
+        ctx.beginPath();
+        ctx.moveTo(p1.x * WIDTH, p1.y * HEIGHT);
+        ctx.lineTo(p2.x * WIDTH, p2.y * HEIGHT);
+        ctx.stroke();
+      }
+
+      for (const pt of landmarks) {
+        ctx.beginPath();
+        ctx.arc(pt.x * WIDTH, pt.y * HEIGHT, 4, 0, Math.PI * 2);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawTopCircles(indexTipPx) {
+      let hoveredKey = null;
+
+      for (const c of circleCenters) {
+        let isHovered = false;
+        if (indexTipPx) {
+          const dist = Math.hypot(indexTipPx.x - c.x, indexTipPx.y - c.y);
+          if (dist <= CIRCLE_RADIUS) {
+            isHovered = true;
+            hoveredKey = c.color.key;
           }
-        }, 300);
-      })();
-    </script>
-  </body>
+        }
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, CIRCLE_RADIUS, 0, Math.PI * 2);
+        ctx.fillStyle = c.color.css;
+        ctx.fill();
+
+        ctx.lineWidth = isHovered ? 5 : 2;
+        ctx.strokeStyle = isHovered ? "#ffffff" : "#282828";
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      return hoveredKey;
+    }
+
+    function drawScore() {
+      ctx.save();
+      ctx.font = "bold 22px sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.75)";
+      ctx.shadowBlur = 4;
+      ctx.fillText(`Doğru: ${score}`, 20, 38);
+      ctx.restore();
+    }
+
+    function drawBottomPrompt20pt(text) {
+      ctx.save();
+      ctx.font = `bold ${FONT_20PT_PX}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      const metrics = ctx.measureText(text);
+      const textWidth = metrics.width;
+      const boxWidth = textWidth + 36;
+      const boxHeight = FONT_20PT_PX + 20;
+      const boxX = (WIDTH - boxWidth) / 2;
+      const boxY = HEIGHT - 78;
+
+      ctx.fillStyle = "rgba(25, 25, 30, 0.9)";
+      ctx.strokeStyle = "#c8c8c8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(text, WIDTH / 2, boxY + boxHeight / 2 + 1);
+      ctx.restore();
+    }
+
+    function renderLoop(nowMs) {
+      if (!running) return;
+
+      // Ayna görüntüsüyle kareyi çiz
+      ctx.save();
+      ctx.translate(WIDTH, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0, WIDTH, HEIGHT);
+      ctx.restore();
+
+      let indexTipPx = null;
+
+      if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+        lastVideoTime = video.currentTime;
+        const results = handLandmarker.detectForVideo(video, nowMs);
+
+        // Ayna görüntüsüyle eşleşmesi için x koordinatını (1 - x) olarak çeviriyoruz
+        if (results.landmarks && results.landmarks.length > 0) {
+          const mirroredLandmarks = results.landmarks[0].map((lm) => ({
+            ...lm,
+            x: 1 - lm.x
+          }));
+
+          drawHandSkeleton(mirroredLandmarks);
+
+          // Landmark 8: İşaret parmağı ucu (INDEX_FINGER_TIP)
+          const tip = mirroredLandmarks[8];
+          indexTipPx = {
+            x: tip.x * WIDTH,
+            y: tip.y * HEIGHT
+          };
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(indexTipPx.x, indexTipPx.y, 12, 0, Math.PI * 2);
+          ctx.fillStyle = "#ffffff";
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "#00ff00";
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      const hoveredKey = drawTopCircles(indexTipPx);
+
+      if (hoveredKey === currentTarget.key) {
+        if (lastHoveredKey !== hoveredKey) {
+          hoverStartMs = nowMs;
+          lastHoveredKey = hoveredKey;
+        } else if (hoverStartMs !== null && (nowMs - hoverStartMs) >= DWELL_TIME_MS) {
+          score += 1;
+          currentTarget = pickNextColor(currentTarget.key);
+          hoverStartMs = null;
+          lastHoveredKey = null;
+        }
+      } else {
+        hoverStartMs = null;
+        lastHoveredKey = null;
+      }
+
+      drawScore();
+      drawBottomPrompt20pt(`Hedef Renk: ${currentTarget.key}`);
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    // Başlangıçta boş sahneyi çiz
+    drawTopCircles(null);
+    drawScore();
+    drawBottomPrompt20pt(`Hedef Renk: ${currentTarget.key}`);
+
+    startBtn.addEventListener("click", startCamera);
+  </script>
+</body>
 </html>
