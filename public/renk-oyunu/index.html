@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Renk Oyunu — Öğretmen Masası</title>
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --border: #e2e8f0;
+        --ink: #0f172a;
+        --muted: #475569;
+        --accent: #1d4ed8;
+        --accent-hover: #1e40af;
+        --ok: #15803d;
+        --ok-bg: #f0fdf4;
+        --err: #b91c1c;
+        --err-bg: #fef2f2;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        display: flex;
+        flex-direction: column;
+      }
+
+      header {
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        padding: 14px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      header h1 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 700;
+      }
+
+      .back-link {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--accent);
+        text-decoration: none;
+      }
+
+      .back-link:hover {
+        text-decoration: underline;
+      }
+
+      main {
+        flex: 1;
+        width: 100%;
+        max-width: 760px;
+        margin: 32px auto;
+        padding: 0 16px;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 28px;
+      }
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 18px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .tabs {
+        display: inline-flex;
+        gap: 4px;
+        padding: 4px;
+        background: #f1f5f9;
+        border-radius: 10px;
+      }
+
+      .tab-btn {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 600;
+        padding: 8px 14px;
+        border-radius: 7px;
+        cursor: pointer;
+      }
+
+      .tab-btn.active {
+        background: var(--surface);
+        color: var(--ink);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+      }
+
+      .stats {
+        display: flex;
+        gap: 16px;
+        font-size: 13px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .stats strong {
+        color: var(--ink);
+      }
+
+      .prompt-area {
+        text-align: center;
+        padding: 28px 12px 24px;
+      }
+
+      .prompt-label {
+        margin: 0 0 8px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .prompt-word {
+        margin: 0;
+        font-size: clamp(30px, 5vw, 44px);
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      @media (min-width: 560px) {
+        .grid {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+      }
+
+      .color-btn {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--surface);
+        padding: 12px;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        transition: transform 0.12s ease, border-color 0.12s ease;
+      }
+
+      .color-btn:hover:not(:disabled) {
+        transform: translateY(-2px);
+        border-color: #94a3b8;
+      }
+
+      .color-btn:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .swatch {
+        width: 100%;
+        height: 76px;
+        border-radius: 8px;
+        border: 1px solid rgba(15, 23, 42, 0.12);
+      }
+
+      .color-name {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .feedback {
+        margin-top: 20px;
+        min-height: 44px;
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: 14px;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .feedback.ok {
+        background: var(--ok-bg);
+        color: var(--ok);
+        border: 1px solid #bbf7d0;
+      }
+
+      .feedback.err {
+        background: var(--err-bg);
+        color: var(--err);
+        border: 1px solid #fecaca;
+      }
+
+      .primary-btn {
+        border: 0;
+        background: var(--accent);
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 10px 18px;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+
+      .primary-btn:hover {
+        background: var(--accent-hover);
+      }
+
+      .summary {
+        text-align: center;
+        padding: 28px 12px;
+      }
+
+      .summary h2 {
+        margin: 0 0 8px;
+        font-size: 24px;
+      }
+
+      .summary p {
+        margin: 0 0 20px;
+        color: var(--muted);
+        font-size: 15px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Renk Oyunu</h1>
+      <a href="../index.html" class="back-link">Öğretmen Masasına Dön</a>
+    </header>
+
+    <main>
+      <div class="card">
+        <div class="toolbar">
+          <div class="tabs" role="tablist" aria-label="Oyun Modu">
+            <button type="button" class="tab-btn active" id="mode-match">
+              Doğru Rengi Bul
+            </button>
+            <button type="button" class="tab-btn" id="mode-stroop">
+              Yazı Rengini Bul
+            </button>
+          </div>
+
+          <div class="stats">
+            <span>Tur: <strong id="round-text">1 / 10</strong></span>
+            <span>Puan: <strong id="score-text">0</strong></span>
+          </div>
+        </div>
+
+        <div id="game-area">
+          <div class="prompt-area">
+            <p class="prompt-label" id="prompt-label">Aşağıdaki rengi bulun:</p>
+            <p class="prompt-word" id="prompt-word">Mavi</p>
+          </div>
+
+          <div class="grid" id="options-grid"></div>
+          <div class="feedback" id="feedback-box" hidden></div>
+        </div>
+
+        <div class="summary" id="summary-area" hidden>
+          <h2>Oyun Tamamlandı</h2>
+          <p id="summary-text"></p>
+          <button type="button" class="primary-btn" id="restart-btn">
+            Tekrar Oyna
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      (function () {
+        var COLORS = [
+          { name: 'Kırmızı', hex: '#dc2626' },
+          { name: 'Mavi', hex: '#2563eb' },
+          { name: 'Yeşil', hex: '#16a34a' },
+          { name: 'Sarı', hex: '#eab308' },
+          { name: 'Turuncu', hex: '#ea580c' },
+          { name: 'Mor', hex: '#7c3aed' },
+          { name: 'Pembe', hex: '#db2777' },
+          { name: 'Turkuaz', hex: '#0891b2' }
+        ];
+
+        var TOTAL_ROUNDS = 10;
+        var mode = 'match';
+        var round = 1;
+        var score = 0;
+        var targetColor = COLORS[0];
+        var locked = false;
+
+        var modeMatchBtn = document.getElementById('mode-match');
+        var modeStroopBtn = document.getElementById('mode-stroop');
+        var roundText = document.getElementById('round-text');
+        var scoreText = document.getElementById('score-text');
+        var promptLabel = document.getElementById('prompt-label');
+        var promptWord = document.getElementById('prompt-word');
+        var optionsGrid = document.getElementById('options-grid');
+        var feedbackBox = document.getElementById('feedback-box');
+        var gameArea = document.getElementById('game-area');
+        var summaryArea = document.getElementById('summary-area');
+        var summaryText = document.getElementById('summary-text');
+        var restartBtn = document.getElementById('restart-btn');
+
+        function shuffle(arr) {
+          var copy = arr.slice();
+          for (var i = copy.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var tmp = copy[i];
+            copy[i] = copy[j];
+            copy[j] = tmp;
+          }
+          return copy;
+        }
+
+        function renderRound() {
+          locked = false;
+          feedbackBox.hidden = true;
+          feedbackBox.className = 'feedback';
+          roundText.textContent = round + ' / ' + TOTAL_ROUNDS;
+          scoreText.textContent = String(score);
+
+          var shuffled = shuffle(COLORS).slice(0, 4);
+          targetColor = shuffled[Math.floor(Math.random() * shuffled.length)];
+
+          if (mode === 'match') {
+            promptLabel.textContent = 'Aşağıdaki adı verilen rengi seçin:';
+            promptWord.textContent = targetColor.name;
+            promptWord.style.color = '#0f172a';
+          } else {
+            promptLabel.textContent = 'Kelimeye değil, yazının RENGİNE göre seçin:';
+            var decoy = shuffle(COLORS.filter(function (c) { return c.name !== targetColor.name; }))[0];
+            promptWord.textContent = decoy.name;
+            promptWord.style.color = targetColor.hex;
+          }
+
+          optionsGrid.innerHTML = '';
+          shuffled.forEach(function (color) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'color-btn';
+            btn.setAttribute('aria-label', color.name);
+
+            var swatch = document.createElement('div');
+            swatch.className = 'swatch';
+            swatch.style.backgroundColor = color.hex;
+            btn.appendChild(swatch);
+
+            if (mode === 'stroop') {
+              var label = document.createElement('span');
+              label.className = 'color-name';
+              label.textContent = color.name;
+              btn.appendChild(label);
+            }
+
+            btn.addEventListener('click', function () {
+              handlePick(color);
+            });
+            optionsGrid.appendChild(btn);
+          });
+        }
+
+        function handlePick(picked) {
+          if (locked) return;
+          locked = true;
+          var isCorrect = picked.name === targetColor.name;
+          if (isCorrect) {
+            score += 10;
+            scoreText.textContent = String(score);
+            feedbackBox.className = 'feedback ok';
+            feedbackBox.textContent = 'Doğru! "' + targetColor.name + '" seçildi (+10 puan).';
+          } else {
+            feedbackBox.className = 'feedback err';
+            feedbackBox.textContent = 'Yanlış. Doğru renk "' + targetColor.name + '" olacaktı.';
+          }
+          feedbackBox.hidden = false;
+
+          setTimeout(function () {
+            if (round < TOTAL_ROUNDS) {
+              round += 1;
+              renderRound();
+            } else {
+              gameArea.hidden = true;
+              summaryArea.hidden = false;
+              summaryText.textContent =
+                TOTAL_ROUNDS + ' turda toplam ' + score + ' / ' + TOTAL_ROUNDS * 10 + ' puan topladınız.';
+            }
+          }, 850);
+        }
+
+        function resetGame() {
+          round = 1;
+          score = 0;
+          gameArea.hidden = false;
+          summaryArea.hidden = true;
+          renderRound();
+        }
+
+        modeMatchBtn.addEventListener('click', function () {
+          mode = 'match';
+          modeMatchBtn.classList.add('active');
+          modeStroopBtn.classList.remove('active');
+          resetGame();
+        });
+
+        modeStroopBtn.addEventListener('click', function () {
+          mode = 'stroop';
+          modeStroopBtn.classList.add('active');
+          modeMatchBtn.classList.remove('active');
+          resetGame();
+        });
+
+        restartBtn.addEventListener('click', resetGame);
+        renderRound();
+      })();
+    </script>
+  </body>
+</html>

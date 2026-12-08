@@ -168,6 +168,16 @@ export default function App() {
     });
   };
 
+  const handleUpdateGameUrl = (id: string, url: string) => {
+    setGames((prev) => {
+      const next = prev.map((game) =>
+        game.id === id ? { ...game, url } : game
+      );
+      saveGames(next);
+      return next;
+    });
+  };
+
   const handleDeleteGame = (id: string) => {
     setGames((prev) => {
       const next = prev.filter((game) => game.id !== id);
@@ -482,6 +492,7 @@ export default function App() {
                   <GamesPanel
                     games={games}
                     onAddGame={handleAddGame}
+                    onUpdateGameUrl={handleUpdateGameUrl}
                     onDeleteGame={handleDeleteGame}
                   />
                 )}
@@ -543,6 +554,7 @@ export default function App() {
               <GamesPanel
                 games={games}
                 onAddGame={handleAddGame}
+                onUpdateGameUrl={handleUpdateGameUrl}
                 onDeleteGame={handleDeleteGame}
               />
             )}
