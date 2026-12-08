@@ -36,9 +36,11 @@ export default defineConfig(() => {
             return;
           }
           const distDir = path.resolve(__dirname, 'dist');
-          const rootRenkOyun = path.resolve(__dirname, 'renkoyun.html');
-          if (fs.existsSync(distDir) && fs.existsSync(rootRenkOyun)) {
-            fs.copyFileSync(rootRenkOyun, path.resolve(distDir, 'renkoyun.html'));
+          for (const htmlFile of ['renkoyun.html', 'yuzalgilama.html']) {
+            const rootHtml = path.resolve(__dirname, htmlFile);
+            if (fs.existsSync(distDir) && fs.existsSync(rootHtml)) {
+              fs.copyFileSync(rootHtml, path.resolve(distDir, htmlFile));
+            }
           }
           const docsDir = path.resolve(__dirname, 'docs');
           if (fs.existsSync(distDir)) {
