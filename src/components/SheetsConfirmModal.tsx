@@ -2,6 +2,10 @@ import React from 'react';
 import { AlertCircle, Check, FileSpreadsheet, Loader2, X } from 'lucide-react';
 import { SheetCellTarget } from '../utils/googleSheets';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import {
+  AuthDomainHelpInfo,
+  UnauthorizedDomainNotice,
+} from './UnauthorizedDomainNotice';
 
 export interface PendingSheetsMinusSync {
   studentId: string;
@@ -17,6 +21,7 @@ interface SheetsConfirmModalProps {
   isWriting: boolean;
   target: SheetCellTarget | null;
   error: string | null;
+  authDomainHelp: AuthDomainHelpInfo | null;
   needsReauth: boolean;
   onGoogleSignIn: () => void;
   onRetryResolve: () => void;
@@ -32,6 +37,7 @@ export const SheetsConfirmModal: React.FC<SheetsConfirmModalProps> = ({
   isWriting,
   target,
   error,
+  authDomainHelp,
   needsReauth,
   onGoogleSignIn,
   onRetryResolve,
@@ -82,9 +88,12 @@ export const SheetsConfirmModal: React.FC<SheetsConfirmModalProps> = ({
                 Bunu bağlı Google E-Tablo dosyasına işlemek için Google hesabınızla oturum açın.
               </p>
               {error && (
-                <div className="p-3 rounded-lg bg-red-50 border border-red-200 flex items-start gap-2 text-xs text-red-700">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{error}</span>
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span className="leading-relaxed">{error}</span>
+                  </div>
+                  {authDomainHelp && <UnauthorizedDomainNotice info={authDomainHelp} />}
                 </div>
               )}
               <div className="pt-1 flex items-center justify-between gap-3">

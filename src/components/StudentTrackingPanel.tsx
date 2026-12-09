@@ -17,10 +17,15 @@ import { StudentRow } from '../types';
 import { exportStudentsToCsv, sanitizeExternalUrl } from '../utils/storage';
 import { parseGoogleSpreadsheetUrl } from '../utils/googleSheets';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import {
+  AuthDomainHelpInfo,
+  UnauthorizedDomainNotice,
+} from './UnauthorizedDomainNotice';
 
 export interface SheetsSyncStatus {
   type: 'success' | 'error' | 'info';
   message: string;
+  domainHelp?: AuthDomainHelpInfo | null;
 }
 
 interface StudentTrackingPanelProps {
@@ -289,13 +294,18 @@ export const StudentTrackingPanel: React.FC<StudentTrackingPanelProps> = ({
                   : 'bg-slate-50 border-slate-200 text-slate-700'
               }`}
             >
-              <div className="flex items-start gap-2 min-w-0">
+              <div className="flex items-start gap-2 min-w-0 flex-1">
                 {sheetsStatus.type === 'success' ? (
                   <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
                 ) : (
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 )}
-                <span className="leading-relaxed">{sheetsStatus.message}</span>
+                <div className="min-w-0 flex-1">
+                  <span className="leading-relaxed block">{sheetsStatus.message}</span>
+                  {sheetsStatus.domainHelp && (
+                    <UnauthorizedDomainNotice info={sheetsStatus.domainHelp} />
+                  )}
+                </div>
               </div>
               <button
                 type="button"

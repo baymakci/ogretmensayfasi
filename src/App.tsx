@@ -24,10 +24,12 @@ import { NotesPanel } from './components/NotesPanel';
 import {
   clearAccessToken,
   getAccessToken,
+  GoogleAuthError,
   googleSignIn,
   initAuth,
   logoutGoogle,
 } from './utils/googleAuth';
+import { AuthDomainHelpInfo } from './components/UnauthorizedDomainNotice';
 import {
   parseGoogleSpreadsheetUrl,
   resolveStudentCellTarget,
@@ -101,6 +103,7 @@ export default function App() {
   const [isResolvingSheet, setIsResolvingSheet] = useState(false);
   const [isWritingSheet, setIsWritingSheet] = useState(false);
   const [sheetsModalError, setSheetsModalError] = useState<string | null>(null);
+  const [authDomainHelp, setAuthDomainHelp] = useState<AuthDomainHelpInfo | null>(null);
   const [sheetsNeedsReauth, setSheetsNeedsReauth] = useState(false);
 
   useEffect(() => {
@@ -157,6 +160,7 @@ export default function App() {
   const handleGoogleSignIn = async () => {
     setIsGoogleSigningIn(true);
     setSheetsModalError(null);
+    setAuthDomainHelp(null);
     try {
       const result = await googleSignIn();
       setIsGoogleConnected(true);
@@ -178,10 +182,15 @@ export default function App() {
         err instanceof Error
           ? err.message
           : 'Google ile giriş yapılamadı. Lütfen tekrar deneyin.';
+      const domainHelp: AuthDomainHelpInfo | null =
+        err instanceof GoogleAuthError && err.hostname && err.settingsUrl
+          ? { hostname: err.hostname, settingsUrl: err.settingsUrl }
+          : null;
+      setAuthDomainHelp(domainHelp);
       if (pendingSheetsSync) {
         setSheetsModalError(message);
       } else {
-        setSheetsStatus({ type: 'error', message });
+        setSheetsStatus({ type: 'error', message, domainHelp });
       }
     } finally {
       setIsGoogleSigningIn(false);
@@ -244,6 +253,7 @@ export default function App() {
     setPendingSheetsSync(null);
     setSheetsTarget(null);
     setSheetsModalError(null);
+    setAuthDomainHelp(null);
     setSheetsNeedsReauth(false);
   };
 
@@ -827,6 +837,7 @@ export default function App() {
         isWriting={isWritingSheet}
         target={sheetsTarget}
         error={sheetsModalError}
+        authDomainHelp={authDomainHelp}
         needsReauth={sheetsNeedsReauth}
         onGoogleSignIn={() => void handleGoogleSignIn()}
         onRetryResolve={() => {
