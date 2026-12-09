@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import {
+  AlertCircle,
+  CheckCircle2,
   ExternalLink,
   Link2,
   Plus,
@@ -9,9 +11,17 @@ import {
   Check,
   X,
   Pencil,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { StudentRow } from '../types';
 import { exportStudentsToCsv, sanitizeExternalUrl } from '../utils/storage';
+import { parseGoogleSpreadsheetUrl } from '../utils/googleSheets';
+import { GoogleSignInButton } from './GoogleSignInButton';
+
+export interface SheetsSyncStatus {
+  type: 'success' | 'error' | 'info';
+  message: string;
+}
 
 interface StudentTrackingPanelProps {
   students: StudentRow[];
@@ -20,6 +30,13 @@ interface StudentTrackingPanelProps {
   onUpdateCell: (studentId: string, colIndex: number, value: string) => void;
   onAddStudent: (name: string) => void;
   onDeleteStudent: (studentId: string) => void;
+  isGoogleConnected: boolean;
+  isGoogleSigningIn: boolean;
+  googleUserEmail: string | null;
+  onGoogleSignIn: () => void;
+  onGoogleSignOut: () => void;
+  sheetsStatus: SheetsSyncStatus | null;
+  onDismissSheetsStatus: () => void;
 }
 
 export const StudentTrackingPanel: React.FC<StudentTrackingPanelProps> = ({
@@ -29,6 +46,13 @@ export const StudentTrackingPanel: React.FC<StudentTrackingPanelProps> = ({
   onUpdateCell,
   onAddStudent,
   onDeleteStudent,
+  isGoogleConnected,
+  isGoogleSigningIn,
+  googleUserEmail,
+  onGoogleSignIn,
+  onGoogleSignOut,
+  sheetsStatus,
+  onDismissSheetsStatus,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [newStudentName, setNewStudentName] = useState('');
@@ -36,6 +60,8 @@ export const StudentTrackingPanel: React.FC<StudentTrackingPanelProps> = ({
   const [isEditingUrl, setIsEditingUrl] = useState(false);
   const [urlInput, setUrlInput] = useState(externalUrl);
   const [urlError, setUrlError] = useState<string | null>(null);
+
+  const parsedSheetLink = parseGoogleSpreadsheetUrl(externalUrl);
 
   const sanitizedUrl = sanitizeExternalUrl(externalUrl);
 
@@ -210,6 +236,78 @@ export const StudentTrackingPanel: React.FC<StudentTrackingPanelProps> = ({
             </div>
           </form>
         )}
+
+        {/* Google Sheets Sync Controls */}
+        <div className="mt-3 pt-3 border-t border-slate-100 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <FileSpreadsheet className="w-4 h-4 text-slate-500 shrink-0" />
+              <span className="text-xs font-medium text-slate-700 truncate">
+                {isGoogleConnected
+                  ? googleUserEmail
+                    ? `Google bağlı: ${googleUserEmail}`
+                    : 'Google E-Tablo bağlı'
+                  : 'Google E-Tablo Senkronizasyonu'}
+              </span>
+            </div>
+
+            {isGoogleConnected ? (
+              <button
+                type="button"
+                onClick={onGoogleSignOut}
+                className="text-xs font-medium text-slate-600 hover:text-slate-900 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap"
+              >
+                Bağlantıyı Kes
+              </button>
+            ) : (
+              <GoogleSignInButton
+                onClick={onGoogleSignIn}
+                disabled={isGoogleSigningIn}
+                label={isGoogleSigningIn ? 'Bağlanılıyor...' : 'Google ile Giriş Yap'}
+              />
+            )}
+          </div>
+
+          <p className="text-xs text-slate-500 leading-relaxed">
+            {!sanitizedUrl
+              ? 'Hücreye "-" yazıldığında otomatik işlemek için yukarıdan Google E-Tablo linkinizi ekleyin.'
+              : !parsedSheetLink
+              ? 'Kayıtlı bağlantı bir Google E-Tablo adresi değil; "-" girişleri yalnızca burada saklanır.'
+              : isGoogleConnected
+              ? 'Hücreye "-" yazıldığında onayınızla bağlı Google E-Tablo hücresine işlenir.'
+              : 'Hücreye "-" yazıldığında bağlı Google E-Tabloya işlemek için Google ile giriş yapın.'}
+          </p>
+
+          {sheetsStatus && (
+            <div
+              role="status"
+              className={`p-2.5 rounded-lg border flex items-start justify-between gap-2 text-xs ${
+                sheetsStatus.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : sheetsStatus.type === 'error'
+                  ? 'bg-red-50 border-red-200 text-red-800'
+                  : 'bg-slate-50 border-slate-200 text-slate-700'
+              }`}
+            >
+              <div className="flex items-start gap-2 min-w-0">
+                {sheetsStatus.type === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                )}
+                <span className="leading-relaxed">{sheetsStatus.message}</span>
+              </div>
+              <button
+                type="button"
+                onClick={onDismissSheetsStatus}
+                aria-label="Bildirimi kapat"
+                className="p-0.5 opacity-70 hover:opacity-100 shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Search & Add Student Controls */}
@@ -355,7 +453,7 @@ export const StudentTrackingPanel: React.FC<StudentTrackingPanelProps> = ({
 
       {/* Subtle instructional footer inside panel */}
       <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/50 text-xs text-slate-500">
-        Hücreye not/puan yazabilir veya çift tıklayarak ✓ / + / - işaretleyebilirsiniz.
+        Hücreye not/puan yazabilir veya çift tıklayarak ✓ / + / - işaretleyebilirsiniz. &quot;-&quot; yazıldığında onayınızla bağlı Google E-Tabloya da işlenir.
       </div>
     </section>
   );

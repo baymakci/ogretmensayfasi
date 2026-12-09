@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ExternalLink,
   FolderOpen,
@@ -9,11 +9,32 @@ import {
   Users,
 } from 'lucide-react';
 import { LoginScreen } from './components/LoginScreen';
-import { StudentTrackingPanel } from './components/StudentTrackingPanel';
+import {
+  SheetsSyncStatus,
+  StudentTrackingPanel,
+} from './components/StudentTrackingPanel';
+import {
+  PendingSheetsMinusSync,
+  SheetsConfirmModal,
+} from './components/SheetsConfirmModal';
 import { GamesPanel } from './components/GamesPanel';
 import { ClockCalendarPanel } from './components/ClockCalendarPanel';
 import { ArchivePanel } from './components/ArchivePanel';
 import { NotesPanel } from './components/NotesPanel';
+import {
+  clearAccessToken,
+  getAccessToken,
+  googleSignIn,
+  initAuth,
+  logoutGoogle,
+} from './utils/googleAuth';
+import {
+  parseGoogleSpreadsheetUrl,
+  resolveStudentCellTarget,
+  SheetCellTarget,
+  SheetsApiError,
+  writeMinusToGoogleSheet,
+} from './utils/googleSheets';
 import {
   ArchiveEntry,
   ExternalLinksConfig,
@@ -69,6 +90,163 @@ export default function App() {
   const [notes, setNotes] = useState<NoteItem[]>(() => loadNotes());
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
 
+  const [isGoogleConnected, setIsGoogleConnected] = useState(false);
+  const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
+  const [googleUserEmail, setGoogleUserEmail] = useState<string | null>(null);
+  const [sheetsStatus, setSheetsStatus] = useState<SheetsSyncStatus | null>(null);
+
+  const [pendingSheetsSync, setPendingSheetsSync] =
+    useState<PendingSheetsMinusSync | null>(null);
+  const [sheetsTarget, setSheetsTarget] = useState<SheetCellTarget | null>(null);
+  const [isResolvingSheet, setIsResolvingSheet] = useState(false);
+  const [isWritingSheet, setIsWritingSheet] = useState(false);
+  const [sheetsModalError, setSheetsModalError] = useState<string | null>(null);
+  const [sheetsNeedsReauth, setSheetsNeedsReauth] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = initAuth(
+      (user) => {
+        setIsGoogleConnected(true);
+        setGoogleUserEmail(user.email ?? user.displayName ?? null);
+        setSheetsNeedsReauth(false);
+      },
+      () => {
+        setIsGoogleConnected(false);
+        setGoogleUserEmail(null);
+      }
+    );
+    return unsubscribe;
+  }, []);
+
+  const resolvePendingSheetTarget = useCallback(
+    async (
+      pending: PendingSheetsMinusSync,
+      spreadsheetUrl: string,
+      accessToken: string
+    ) => {
+      setIsResolvingSheet(true);
+      setSheetsModalError(null);
+      setSheetsNeedsReauth(false);
+      setSheetsTarget(null);
+      try {
+        const target = await resolveStudentCellTarget({
+          spreadsheetUrl,
+          studentName: pending.studentName,
+          colIndex: pending.colIndex,
+          accessToken,
+        });
+        setSheetsTarget(target);
+      } catch (err) {
+        if (err instanceof SheetsApiError && err.code === 'UNAUTHORIZED') {
+          clearAccessToken();
+          setIsGoogleConnected(false);
+          setSheetsNeedsReauth(true);
+        }
+        setSheetsModalError(
+          err instanceof Error
+            ? err.message
+            : 'Google E-Tablo bilgileri okunurken bir hata oluştu.'
+        );
+      } finally {
+        setIsResolvingSheet(false);
+      }
+    },
+    []
+  );
+
+  const handleGoogleSignIn = async () => {
+    setIsGoogleSigningIn(true);
+    setSheetsModalError(null);
+    try {
+      const result = await googleSignIn();
+      setIsGoogleConnected(true);
+      setGoogleUserEmail(result.user.email ?? result.user.displayName ?? null);
+      setSheetsNeedsReauth(false);
+      setSheetsStatus({
+        type: 'success',
+        message: 'Google hesabı bağlandı. Artık "-" girişlerini Google E-Tabloya işleyebilirsiniz.',
+      });
+      if (pendingSheetsSync && linksConfig.studentTrackingUrl) {
+        await resolvePendingSheetTarget(
+          pendingSheetsSync,
+          linksConfig.studentTrackingUrl,
+          result.accessToken
+        );
+      }
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Google ile giriş yapılamadı. Lütfen tekrar deneyin.';
+      if (pendingSheetsSync) {
+        setSheetsModalError(message);
+      } else {
+        setSheetsStatus({ type: 'error', message });
+      }
+    } finally {
+      setIsGoogleSigningIn(false);
+    }
+  };
+
+  const handleGoogleSignOut = async () => {
+    await logoutGoogle();
+    setIsGoogleConnected(false);
+    setGoogleUserEmail(null);
+    setSheetsStatus({
+      type: 'info',
+      message: 'Google E-Tablo bağlantısı kapatıldı.',
+    });
+  };
+
+  const handleConfirmSheetsWrite = async () => {
+    if (!sheetsTarget) return;
+    const token = getAccessToken();
+    if (!token) {
+      setIsGoogleConnected(false);
+      setSheetsNeedsReauth(true);
+      setSheetsModalError(
+        'Google oturumunuz bulunamadı. Lütfen yeniden Google ile giriş yapın.'
+      );
+      return;
+    }
+
+    setIsWritingSheet(true);
+    setSheetsModalError(null);
+    try {
+      await writeMinusToGoogleSheet({
+        target: sheetsTarget,
+        accessToken: token,
+      });
+      setSheetsStatus({
+        type: 'success',
+        message: `${sheetsTarget.studentName} (${sheetsTarget.columnLabel}. sütun) · ${sheetsTarget.displayRange} hücresine "-" işlendi.`,
+      });
+      setPendingSheetsSync(null);
+      setSheetsTarget(null);
+    } catch (err) {
+      if (err instanceof SheetsApiError && err.code === 'UNAUTHORIZED') {
+        clearAccessToken();
+        setIsGoogleConnected(false);
+        setSheetsNeedsReauth(true);
+      }
+      setSheetsModalError(
+        err instanceof Error
+          ? err.message
+          : 'Google E-Tabloya yazma sırasında bir hata oluştu.'
+      );
+    } finally {
+      setIsWritingSheet(false);
+    }
+  };
+
+  const handleCancelSheetsModal = () => {
+    if (isWritingSheet) return;
+    setPendingSheetsSync(null);
+    setSheetsTarget(null);
+    setSheetsModalError(null);
+    setSheetsNeedsReauth(false);
+  };
+
   const handleLoginSuccess = () => {
     saveStoredAuth(true);
     setIsAuthenticated(true);
@@ -83,6 +261,7 @@ export default function App() {
     const updated = { ...linksConfig, studentTrackingUrl: url };
     setLinksConfig(updated);
     saveLinksConfig(updated);
+    setSheetsStatus(null);
   };
 
   const handleUpdateArchiveUrl = (url: string) => {
@@ -96,6 +275,9 @@ export default function App() {
     colIndex: number,
     value: string
   ) => {
+    const targetStudent = students.find((s) => s.id === studentId);
+    const prevValue = targetStudent?.columns[colIndex] ?? '';
+
     setStudents((prev) => {
       const next = prev.map((student) => {
         if (student.id !== studentId) return student;
@@ -106,6 +288,38 @@ export default function App() {
       saveStudents(next);
       return next;
     });
+
+    if (targetStudent && value.trim() === '-' && prevValue.trim() !== '-') {
+      const parsedSheet = parseGoogleSpreadsheetUrl(linksConfig.studentTrackingUrl);
+      if (!parsedSheet) {
+        setSheetsStatus({
+          type: 'info',
+          message:
+            '"-" işareti kaydedildi. Google E-Tabloya da işlemek için kalem simgesinden Google E-Tablo linkini kaydedin.',
+        });
+        return;
+      }
+
+      const pending: PendingSheetsMinusSync = {
+        studentId,
+        studentName: targetStudent.name,
+        colIndex,
+      };
+      setPendingSheetsSync(pending);
+      setSheetsModalError(null);
+      setSheetsTarget(null);
+
+      const token = getAccessToken();
+      if (token) {
+        void resolvePendingSheetTarget(
+          pending,
+          linksConfig.studentTrackingUrl,
+          token
+        );
+      } else {
+        setSheetsNeedsReauth(true);
+      }
+    }
   };
 
   const handleAddStudent = (name: string) => {
@@ -487,6 +701,13 @@ export default function App() {
                     onUpdateCell={handleUpdateStudentCell}
                     onAddStudent={handleAddStudent}
                     onDeleteStudent={handleDeleteStudent}
+                    isGoogleConnected={isGoogleConnected}
+                    isGoogleSigningIn={isGoogleSigningIn}
+                    googleUserEmail={googleUserEmail}
+                    onGoogleSignIn={() => void handleGoogleSignIn()}
+                    onGoogleSignOut={() => void handleGoogleSignOut()}
+                    sheetsStatus={sheetsStatus}
+                    onDismissSheetsStatus={() => setSheetsStatus(null)}
                   />
                 ) : (
                   <GamesPanel
@@ -547,6 +768,13 @@ export default function App() {
                 onUpdateCell={handleUpdateStudentCell}
                 onAddStudent={handleAddStudent}
                 onDeleteStudent={handleDeleteStudent}
+                isGoogleConnected={isGoogleConnected}
+                isGoogleSigningIn={isGoogleSigningIn}
+                googleUserEmail={googleUserEmail}
+                onGoogleSignIn={() => void handleGoogleSignIn()}
+                onGoogleSignOut={() => void handleGoogleSignOut()}
+                sheetsStatus={sheetsStatus}
+                onDismissSheetsStatus={() => setSheetsStatus(null)}
               />
             )}
 
@@ -590,6 +818,30 @@ export default function App() {
           <span>Veriler tarayıcınızda güvenle saklanır.</span>
         </div>
       </footer>
+
+      <SheetsConfirmModal
+        pending={pendingSheetsSync}
+        isGoogleConnected={isGoogleConnected}
+        isSigningIn={isGoogleSigningIn}
+        isResolving={isResolvingSheet}
+        isWriting={isWritingSheet}
+        target={sheetsTarget}
+        error={sheetsModalError}
+        needsReauth={sheetsNeedsReauth}
+        onGoogleSignIn={() => void handleGoogleSignIn()}
+        onRetryResolve={() => {
+          const token = getAccessToken();
+          if (pendingSheetsSync && token) {
+            void resolvePendingSheetTarget(
+              pendingSheetsSync,
+              linksConfig.studentTrackingUrl,
+              token
+            );
+          }
+        }}
+        onConfirmWrite={() => void handleConfirmSheetsWrite()}
+        onCancel={handleCancelSheetsModal}
+      />
     </div>
   );
 }
