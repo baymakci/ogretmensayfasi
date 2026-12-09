@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ChevronDown,
   ExternalLink,
+  FileText,
   FolderOpen,
   Gamepad2,
   LayoutDashboard,
@@ -68,8 +70,24 @@ const NAV_ITEMS = [
   { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
   { id: 'students', label: 'Öğrenci Takip', icon: Users },
   { id: 'games', label: 'Oyunlarım', icon: Gamepad2 },
+  { id: 'exams', label: '5. Sınıf Sınavlar', icon: FileText },
   { id: 'archive', label: 'Arşivim', icon: FolderOpen },
   { id: 'notes', label: 'Notlar', icon: StickyNote },
+] as const;
+
+const FIFTH_GRADE_EXAMS = [
+  {
+    id: 'math-exam-1',
+    label: 'Matematik 1. Sınav',
+    description: '1. Dönem 1. Yazılı (PDF)',
+    url: './5_Sinif_Matematik_1_Donem_1_Yazili.pdf',
+  },
+  {
+    id: 'math-exam-2',
+    label: 'Matematik 2. Sınav',
+    description: '1. Dönem 2. Yazılı (PDF)',
+    url: './5_Sinif_Matematik_1_Donem_2_Yazili.pdf',
+  },
 ] as const;
 
 export default function App() {
@@ -78,6 +96,7 @@ export default function App() {
   );
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('overview');
   const [leftTab, setLeftTab] = useState<LeftPanelTab>('students');
+  const [isExamsMenuOpen, setIsExamsMenuOpen] = useState<boolean>(true);
   const [linksConfig, setLinksConfig] = useState<ExternalLinksConfig>(() =>
     loadLinksConfig()
   );
@@ -645,25 +664,68 @@ export default function App() {
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
+                const isExamsItem = item.id === 'exams';
+
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActiveTab(item.id)}
-                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-medium rounded-lg transition-colors text-left whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
-                      isActive
-                        ? 'bg-blue-50 text-blue-800 font-semibold'
-                        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-                    }`}
-                  >
-                    <Icon
-                      aria-hidden="true"
-                      className={`w-4 h-4 shrink-0 ${
-                        isActive ? 'text-blue-700' : 'text-slate-400'
+                  <div key={item.id} className="space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(item.id);
+                        if (isExamsItem) {
+                          setIsExamsMenuOpen((prev) =>
+                            activeTab === 'exams' ? !prev : true
+                          );
+                        }
+                      }}
+                      className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm font-medium rounded-lg transition-colors text-left whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                        isActive
+                          ? 'bg-blue-50 text-blue-800 font-semibold'
+                          : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                       }`}
-                    />
-                    <span>{item.label}</span>
-                  </button>
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <Icon
+                          aria-hidden="true"
+                          className={`w-4 h-4 shrink-0 ${
+                            isActive ? 'text-blue-700' : 'text-slate-400'
+                          }`}
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {isExamsItem && (
+                        <ChevronDown
+                          aria-hidden="true"
+                          className={`w-4 h-4 shrink-0 text-slate-400 transition-transform ${
+                            isExamsMenuOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      )}
+                    </button>
+
+                    {isExamsItem && isExamsMenuOpen && (
+                      <div
+                        aria-label="5. Sınıf sınav bağlantıları"
+                        className="pl-7 pr-1 pb-1 space-y-1"
+                      >
+                        {FIFTH_GRADE_EXAMS.map((exam) => (
+                          <a
+                            key={exam.id}
+                            href={exam.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-full flex items-center justify-between gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:text-blue-800 bg-slate-50 hover:bg-blue-50/70 border border-slate-200/80 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                          >
+                            <span className="truncate">{exam.label}</span>
+                            <ExternalLink
+                              aria-hidden="true"
+                              className="w-3.5 h-3.5 shrink-0 text-slate-400"
+                            />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </nav>
@@ -795,6 +857,51 @@ export default function App() {
                 onUpdateGameUrl={handleUpdateGameUrl}
                 onDeleteGame={handleDeleteGame}
               />
+            )}
+
+            {activeTab === 'exams' && (
+              <section
+                aria-label="5. Sınıf Sınavlar"
+                className="bg-white border border-slate-200 rounded-xl overflow-hidden"
+              >
+                <div className="p-5 border-b border-slate-200">
+                  <h2 className="text-lg font-semibold text-slate-900">
+                    5. Sınıf Sınavlar
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Matematik dersi 1. dönem yazılı sınav PDF belgelerine hızlı erişim.
+                  </p>
+                </div>
+                <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {FIFTH_GRADE_EXAMS.map((exam) => (
+                    <a
+                      key={exam.id}
+                      href={exam.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group p-4 bg-slate-50 hover:bg-blue-50/60 border border-slate-200 hover:border-blue-300 rounded-xl flex items-center justify-between gap-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-blue-700 shrink-0">
+                          <FileText className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-semibold text-slate-900 group-hover:text-blue-800 truncate">
+                            {exam.label}
+                          </h3>
+                          <p className="mt-0.5 text-xs text-slate-500 truncate">
+                            {exam.description}
+                          </p>
+                        </div>
+                      </div>
+                      <ExternalLink
+                        aria-hidden="true"
+                        className="w-4 h-4 text-slate-400 group-hover:text-blue-700 shrink-0"
+                      />
+                    </a>
+                  ))}
+                </div>
+              </section>
             )}
 
             {activeTab === 'archive' && (

@@ -42,6 +42,16 @@ export default defineConfig(() => {
               fs.copyFileSync(rootHtml, path.resolve(distDir, htmlFile));
             }
           }
+          if (fs.existsSync(distDir)) {
+            for (const entry of fs.readdirSync(__dirname)) {
+              if (entry.toLowerCase().endsWith('.pdf')) {
+                const rootPdf = path.resolve(__dirname, entry);
+                if (fs.statSync(rootPdf).isFile()) {
+                  fs.copyFileSync(rootPdf, path.resolve(distDir, entry));
+                }
+              }
+            }
+          }
           const docsDir = path.resolve(__dirname, 'docs');
           if (fs.existsSync(distDir)) {
             fs.rmSync(docsDir, {recursive: true, force: true});

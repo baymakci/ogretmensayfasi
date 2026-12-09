@@ -40,4 +40,4 @@ export interface GameItem {
 
 export type LeftPanelTab = 'students' | 'games';
 
-export type WorkspaceTab = 'overview' | 'students' | 'games' | 'archive' | 'notes';
+export type WorkspaceTab = 'overview' | 'students' | 'games' | 'archive' | 'notes' | 'exams';
