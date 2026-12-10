@@ -23,6 +23,7 @@ import { GamesPanel } from './components/GamesPanel';
 import { ClockCalendarPanel } from './components/ClockCalendarPanel';
 import { ArchivePanel } from './components/ArchivePanel';
 import { NotesPanel } from './components/NotesPanel';
+import { ChatbotWidget } from './components/ChatbotWidget';
 import {
   clearAccessToken,
   getAccessToken,
@@ -960,6 +961,8 @@ export default function App() {
         onConfirmWrite={() => void handleConfirmSheetsWrite()}
         onCancel={handleCancelSheetsModal}
       />
+
+      <ChatbotWidget />
     </div>
   );
 }
