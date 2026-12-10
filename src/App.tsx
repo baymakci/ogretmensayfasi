@@ -5,6 +5,7 @@ import {
   FileText,
   FolderOpen,
   Gamepad2,
+  GraduationCap,
   LayoutDashboard,
   LogOut,
   StickyNote,
@@ -800,6 +801,37 @@ export default function App() {
                 noteCountByDate={noteCountByDate}
               />
             )}
+
+            {/* Bottom-Left Link Card: Sivrihisar Eğitim */}
+            <section
+              aria-label="Sivrihisar Eğitim"
+              className="bg-white border border-slate-200 rounded-xl p-4"
+            >
+              <a
+                href="https://share.gemini.google/fBpVUXTAmptf"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex items-center justify-between gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 shrink-0">
+                    <GraduationCap aria-hidden="true" className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-semibold text-slate-900 group-hover:text-blue-700 transition-colors truncate">
+                      Sivrihisar Eğitim
+                    </h2>
+                    <p className="mt-0.5 text-xs text-slate-500 truncate">
+                      Eğitim bağlantısını aç
+                    </p>
+                  </div>
+                </div>
+                <ExternalLink
+                  aria-hidden="true"
+                  className="w-4 h-4 text-slate-400 group-hover:text-blue-700 shrink-0 transition-colors"
+                />
+              </a>
+            </section>
           </div>
 
           {/* Right Side Content */}
